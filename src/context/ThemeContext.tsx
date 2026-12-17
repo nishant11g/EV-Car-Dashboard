@@ -46,6 +46,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         document.documentElement.classList.add('theme-dark');
         document.documentElement.classList.remove('theme-light');
       }
+      window.IshminNativeBridge?.setOpenHeadunitNightMode?.(theme === 'dark' ? 'night' : 'day');
     } catch {
       // ignore
     }

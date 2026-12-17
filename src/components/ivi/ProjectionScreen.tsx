@@ -105,9 +105,9 @@ export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
 
   const externalAaName = (() => {
     try {
-      return window.IshminNativeBridge?.getExternalAaReceiverName?.() || 'Headunit Reloaded';
+      return window.IshminNativeBridge?.getExternalAaReceiverName?.() || 'Open Headunit';
     } catch {
-      return 'Headunit Reloaded';
+      return 'Open Headunit';
     }
   })();
 
@@ -122,7 +122,7 @@ export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
     } catch {
       // ignore
     }
-    setDialStatus('Install Headunit Reloaded + USB mic / Bluetooth HFP on Raspberry Pi for live calls.');
+    setDialStatus('Install OpenHeadunit-4.2.1.apk + USB mic / Bluetooth HFP on Raspberry Pi for live calls.');
   };
 
   const activeStreamingApp = telemetryService.streamingApp;
@@ -160,7 +160,7 @@ export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
             Plug your smartphone into a Raspberry Pi USB port (USB mode: File Transfer / Android Auto).
             {hasExternalAaReceiver
               ? ` ${externalAaName} is installed and will mirror live Google Maps & Phone calls on Display 0 only.`
-              : ' For live USB phone screen mirroring and in-car phone calls, install Headunit Reloaded on the Raspberry Pi.'}
+              : ' Run provision-rpi-emteria.bat to auto-install Open Headunit (andreknieriem/open-headunit) for live USB & wireless Android Auto.'}
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-3">
@@ -188,11 +188,21 @@ export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
               <span>{hasExternalAaReceiver ? `LAUNCH ${externalAaName.toUpperCase()}` : 'SCAN USB PHONE'}</span>
             </button>
             <button
-              onClick={onStartCarPlay}
+              onClick={() => {
+                try {
+                  if (window.IshminNativeBridge?.startOpenHeadunitWireless?.()) {
+                    onStartCarPlay();
+                    return;
+                  }
+                } catch {
+                  // ignore
+                }
+                onStartCarPlay();
+              }}
               className="px-5 py-3 rounded-xl bg-[#0e1526] hover:bg-slate-800 border border-slate-700 text-slate-200 font-gauge font-bold text-xs flex items-center gap-2 transition-all"
             >
               <Smartphone className="w-4 h-4 text-sky-400" />
-              <span>APPLE CARPLAY</span>
+              <span>WIRELESS AA / CARPLAY</span>
             </button>
           </div>
         </div>
@@ -302,7 +312,14 @@ export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
               </button>
             )}
             <button
-              onClick={onDisconnectProjection}
+              onClick={() => {
+                try {
+                  window.IshminNativeBridge?.disconnectOpenHeadunit?.();
+                } catch {
+                  // ignore
+                }
+                onDisconnectProjection();
+              }}
               className="px-2.5 py-1 rounded-lg bg-rose-950/70 border border-rose-500/40 text-rose-300 hover:bg-rose-900/70 text-[11px] font-gauge font-bold flex items-center gap-1"
             >
               <Unplug className="w-3.5 h-3.5" />
@@ -351,7 +368,7 @@ export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
                   <Navigation className="w-8 h-8 text-emerald-400" />
                   <div className="font-gauge text-sm font-bold">GOOGLE MAPS OFFLINE</div>
                   <div className="text-xs text-slate-400 max-w-md">
-                    Install Headunit Reloaded on the Raspberry Pi for offline/USB phone Google Maps mirroring, or connect Pi Wi-Fi.
+                    Run provision-rpi-emteria.bat to install Open Headunit on the Raspberry Pi for live USB phone Google Maps mirroring, or connect Pi Wi-Fi.
                   </div>
                 </div>
               )}
@@ -359,7 +376,7 @@ export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
 
             {!hasExternalAaReceiver && (
               <div className="text-[11px] font-mono-telemetry text-amber-400 px-1">
-                Tip: Install Headunit Reloaded (gb.xxy.trial / gb.xxy.hr) on emteria.OS to stream live encrypted Google Maps directly from {connectedPhoneName} over USB.
+                Tip: Install OpenHeadunit-4.2.1.apk (github.com/andreknieriem/open-headunit) on emteria.OS to stream live Google Maps &amp; calls directly from {connectedPhoneName}.
               </div>
             )}
           </div>

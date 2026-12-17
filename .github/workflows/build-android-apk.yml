@@ -55,7 +55,7 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease assembleDebug --stacktrace
 
-      - name: Prepare APK & emteria.OS provisioning artifacts
+      - name: Prepare APK, Open Headunit receiver & emteria.OS provisioning artifacts
         run: |
           mkdir -p apk-output
           cp android/app/build/outputs/apk/release/*.apk apk-output/Ishmin-EV-Cockpit-v0.3-release.apk
@@ -65,6 +65,10 @@ jobs:
           cp scripts/provision-rpi-emteria.sh apk-output/provision-rpi-emteria.sh
           cp scripts/rpi-boot-takeover.sh apk-output/rpi-boot-takeover.sh
           chmod +x apk-output/provision-rpi-emteria.sh apk-output/rpi-boot-takeover.sh
+          echo "Downloading Open Headunit v4.2.1 receiver APK (github.com/andreknieriem/open-headunit)..."
+          curl -fSL -o apk-output/OpenHeadunit-4.2.1.apk \
+            "https://github.com/andreknieriem/open-headunit/releases/download/v.4.2.1/com.andrerinas.headunitrevived_4.2.1.apk" \
+            || echo "Warning: Could not fetch OpenHeadunit-4.2.1.apk; install manually from GitHub releases."
 
       - name: Upload Ishmin EV Cockpit APKs & Provisioner
         uses: actions/upload-artifact@v6

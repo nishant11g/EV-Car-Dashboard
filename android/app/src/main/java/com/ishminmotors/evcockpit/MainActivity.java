@@ -10,6 +10,7 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -65,8 +66,15 @@ public class MainActivity extends BridgeActivity {
     private static final int AOA_PID_MAX = 0x2D05;
     private static final long USB_POLL_INTERVAL_MS = 2000L;
 
-    // Known real Android Auto Head Unit (AAP H.264 video + HFP audio) receiver packages on Android/emteria.OS
+    // Open Headunit (https://github.com/andreknieriem/open-headunit) official contract constants
+    private static final String OPEN_HEADUNIT_PKG = "com.andrerinas.headunitrevived";
+    private static final String OPEN_HEADUNIT_AUTOMATION_RECEIVER = "com.andrerinas.openheadunit.automation.AutomationReceiver";
+    private static final String OPEN_HEADUNIT_ACTION_PREFIX = "com.andrerinas.openheadunit.";
+    private static final String OPEN_HEADUNIT_SESSION_STATE_ACTION = "com.andrerinas.headunitrevived.SESSION_STATE";
+
+    // Known real Android Auto / CarPlay Head Unit (AAP H.264 video + HFP audio) receiver packages
     private static final String[] EXTERNAL_AA_RECEIVER_PACKAGES = new String[] {
+        OPEN_HEADUNIT_PKG,                       // Open Headunit (andreknieriem/open-headunit) — PRIMARY
         "gb.xxy.hr",                             // Headunit Reloaded (Full)
         "gb.xxy.trial",                          // Headunit Reloaded (Trial)
         "com.google.android.embedded.projection",// Google AA Receiver
@@ -87,6 +95,7 @@ public class MainActivity extends BridgeActivity {
     private String lastLaptopDeviceName = "";
     private String lastPhoneDeviceName = "";
     private String cachedPreAoaPhoneName = "";
+    private String openHeadunitSessionState = "disconnected";
     private int lastAoaRequestedDeviceId = -1;
     private long lastExternalAaLaunchMs = 0L;
 
@@ -159,6 +168,11 @@ public class MainActivity extends BridgeActivity {
                 if (granted && device != null && isPhoneUsbDevice(device)) {
                     initiateAndroidAutoAoaHandshake(device);
                 }
+            } else if (OPEN_HEADUNIT_SESSION_STATE_ACTION.equals(action)) {
+                String state = intent.getStringExtra("state");
+                String transport = intent.getStringExtra("transport");
+                String reason = intent.getStringExtra("reason");
+                handleOpenHeadunitSessionState(state, transport, reason);
             }
         }
     };
@@ -264,8 +278,14 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
+        public boolean isOpenHeadunitInstalled() {
+            return isPackageInstalled(OPEN_HEADUNIT_PKG);
+        }
+
+        @JavascriptInterface
         public String getExternalAaReceiverName() {
             String pkg = findInstalledExternalAaReceiver();
+            if (OPEN_HEADUNIT_PKG.equals(pkg)) return "Open Headunit";
             if ("gb.xxy.hr".equals(pkg)) return "Headunit Reloaded";
             if ("gb.xxy.trial".equals(pkg)) return "Headunit Reloaded Trial";
             if ("com.google.android.embedded.projection".equals(pkg)) return "Android Auto Receiver";
@@ -281,6 +301,42 @@ public class MainActivity extends BridgeActivity {
             }
             mainHandler.post(() -> tryLaunchExternalAaReceiver(true));
             return true;
+        }
+
+        @JavascriptInterface
+        public boolean startOpenHeadunitWireless() {
+            if (!isPackageInstalled(OPEN_HEADUNIT_PKG)) {
+                return false;
+            }
+            mainHandler.post(() -> {
+                sendOpenHeadunitCommand("ACTION_START_WIRELESS", null, null);
+                tryLaunchExternalAaReceiver(true);
+            });
+            return true;
+        }
+
+        @JavascriptInterface
+        public void disconnectOpenHeadunit() {
+            if (!isPackageInstalled(OPEN_HEADUNIT_PKG)) {
+                return;
+            }
+            mainHandler.post(() -> sendOpenHeadunitCommand("ACTION_DISCONNECT", null, null));
+        }
+
+        @JavascriptInterface
+        public void setOpenHeadunitNightMode(String mode) {
+            if (!isPackageInstalled(OPEN_HEADUNIT_PKG)) {
+                return;
+            }
+            final String safeMode = ("day".equals(mode) || "night".equals(mode) || "auto".equals(mode))
+                ? mode
+                : "auto";
+            mainHandler.post(() -> sendOpenHeadunitCommand("ACTION_SET_NIGHT_MODE", "state", safeMode));
+        }
+
+        @JavascriptInterface
+        public String getOpenHeadunitSessionState() {
+            return openHeadunitSessionState;
         }
 
         @JavascriptInterface
@@ -370,6 +426,7 @@ public class MainActivity extends BridgeActivity {
         filter.addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED);
         filter.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
         filter.addAction(ACTION_USB_PERMISSION);
+        filter.addAction(OPEN_HEADUNIT_SESSION_STATE_ACTION);
         ContextCompat.registerReceiver(this, usbReceiver, filter, ContextCompat.RECEIVER_EXPORTED);
     }
 
@@ -428,8 +485,13 @@ public class MainActivity extends BridgeActivity {
                 );
             }
 
-            if (isAoaMode) {
-                // If Headunit Reloaded / AutoKit is installed on the Pi, hand off live AAP video/HFP on Display 0 ONLY
+            if (isPackageInstalled(OPEN_HEADUNIT_PKG)) {
+                // Hand off directly to Open Headunit (zero USB AOA race condition) strictly on Display 0
+                if (newlyConnected || isAoaMode) {
+                    triggerOpenHeadunitUsbSession(false);
+                }
+            } else if (isAoaMode) {
+                // If another external AAP receiver is installed, hand off live AAP on Display 0 ONLY
                 tryLaunchExternalAaReceiver(false);
             } else if (lastAoaRequestedDeviceId != phoneDevice.getDeviceId()) {
                 lastAoaRequestedDeviceId = phoneDevice.getDeviceId();
@@ -457,7 +519,9 @@ public class MainActivity extends BridgeActivity {
                 isAoaMode ? "USB_AOA_ACTIVE" : "USB_AOA_CONNECTING"
             );
 
-            if (isAoaMode) {
+            if (isPackageInstalled(OPEN_HEADUNIT_PKG)) {
+                triggerOpenHeadunitUsbSession(false);
+            } else if (isAoaMode) {
                 tryLaunchExternalAaReceiver(false);
             } else {
                 lastAoaRequestedDeviceId = device.getDeviceId();
@@ -582,18 +646,89 @@ public class MainActivity extends BridgeActivity {
         return vid == AOA_VID_GOOGLE && pid >= AOA_PID_MIN && pid <= AOA_PID_MAX;
     }
 
+    private boolean isPackageInstalled(String pkg) {
+        if (pkg == null || pkg.isEmpty()) {
+            return false;
+        }
+        try {
+            return getPackageManager().getLaunchIntentForPackage(pkg) != null;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
     private String findInstalledExternalAaReceiver() {
         for (String pkg : EXTERNAL_AA_RECEIVER_PACKAGES) {
-            try {
-                Intent launchIntent = getPackageManager().getLaunchIntentForPackage(pkg);
-                if (launchIntent != null) {
-                    return pkg;
-                }
-            } catch (Exception ignored) {
-                // Package not installed
+            if (isPackageInstalled(pkg)) {
+                return pkg;
             }
         }
         return null;
+    }
+
+    /**
+     * Sends an official automation command to Open Headunit's AutomationReceiver:
+     * Package: com.andrerinas.headunitrevived
+     * Receiver: com.andrerinas.openheadunit.automation.AutomationReceiver
+     * Action prefix: com.andrerinas.openheadunit.
+     */
+    private void sendOpenHeadunitCommand(String actionName, String extraKey, String extraValue) {
+        if (!isPackageInstalled(OPEN_HEADUNIT_PKG)) {
+            return;
+        }
+        try {
+            Intent cmd = new Intent(OPEN_HEADUNIT_ACTION_PREFIX + actionName);
+            cmd.setComponent(new ComponentName(OPEN_HEADUNIT_PKG, OPEN_HEADUNIT_AUTOMATION_RECEIVER));
+            if (extraKey != null && extraValue != null) {
+                cmd.putExtra(extraKey, extraValue);
+            }
+            sendBroadcast(cmd);
+        } catch (Exception ignored) {
+            // Ignore if Open Headunit receiver unavailable
+        }
+    }
+
+    private void triggerOpenHeadunitUsbSession(boolean force) {
+        if (!isPackageInstalled(OPEN_HEADUNIT_PKG)) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (!force && (now - lastExternalAaLaunchMs) < 10000L) {
+            return;
+        }
+        lastExternalAaLaunchMs = now;
+        // 1. Trigger Open Headunit USB check & connect via its official AutomationReceiver
+        sendOpenHeadunitCommand("ACTION_CHECK_USB", null, null);
+        sendOpenHeadunitCommand("ACTION_CONNECT", null, null);
+        // 2. Pin Open Headunit strictly to Display 0 (7" IVI) so Display 1 (7.9" Cluster) is untouched
+        try {
+            Intent launchIntent = getPackageManager().getLaunchIntentForPackage(OPEN_HEADUNIT_PKG);
+            if (launchIntent != null) {
+                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivityOnPrimaryDisplay(launchIntent);
+            }
+        } catch (Exception ignored) {
+            // AutomationReceiver still runs session in foreground
+        }
+    }
+
+    private void handleOpenHeadunitSessionState(String state, String transport, String reason) {
+        if (state == null || state.isEmpty()) {
+            return;
+        }
+        openHeadunitSessionState = state;
+        String safeTransport = transport != null ? transport.toUpperCase() : "USB";
+        if ("projecting".equals(state) || "connected".equals(state) || "connecting".equals(state)) {
+            String phoneLabel = !lastPhoneDeviceName.isEmpty()
+                ? lastPhoneDeviceName
+                : (!cachedPreAoaPhoneName.isEmpty() ? cachedPreAoaPhoneName : "Android Phone");
+            isPhoneUsbConnected = true;
+            dispatchUsbEvent("PHONE_USB_AA", true, phoneLabel, "OPEN_HEADUNIT_" + safeTransport + "_" + state.toUpperCase());
+        } else if ("disconnected".equals(state)) {
+            if (!isPhoneUsbConnected) {
+                dispatchUsbEvent("PHONE_USB_AA", false, "", "OPEN_HEADUNIT_DISCONNECTED");
+            }
+        }
     }
 
     private void startActivityOnPrimaryDisplay(Intent intent) {
@@ -610,6 +745,10 @@ public class MainActivity extends BridgeActivity {
         String pkg = findInstalledExternalAaReceiver();
         if (pkg == null) {
             return false;
+        }
+        if (OPEN_HEADUNIT_PKG.equals(pkg)) {
+            triggerOpenHeadunitUsbSession(force);
+            return true;
         }
         long now = System.currentTimeMillis();
         if (!force && (now - lastExternalAaLaunchMs) < 12000L) {

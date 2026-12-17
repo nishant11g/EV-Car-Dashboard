@@ -159,9 +159,9 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
 
   const externalAaName = (() => {
     try {
-      return window.IshminNativeBridge?.getExternalAaReceiverName?.() || 'Headunit Reloaded';
+      return window.IshminNativeBridge?.getExternalAaReceiverName?.() || 'Open Headunit';
     } catch {
-      return 'Headunit Reloaded';
+      return 'Open Headunit';
     }
   })();
 
@@ -215,7 +215,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
     } catch {
       // fallback below
     }
-    setDialStatusMsg('Install Headunit Reloaded on RPi for live USB phone mirroring');
+    setDialStatusMsg('Install bundled OpenHeadunit-4.2.1.apk on RPi for live Android Auto');
   };
 
   const handlePlaceCall = () => {
@@ -230,7 +230,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
     } catch {
       // ignore
     }
-    setDialStatusMsg('Install Headunit Reloaded + USB mic/Bluetooth HFP on Pi for live calls');
+    setDialStatusMsg('Install OpenHeadunit-4.2.1.apk + USB mic/Bluetooth HFP on Pi for live calls');
   };
 
   const googleMapsEmbedUrl = `https://maps.google.com/maps?q=${encodeURIComponent(mapQuery)}&z=${
@@ -864,18 +864,18 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
               <VolumeX className="w-3.5 h-3.5" />
             </button>
 
-            {/* IVI-Only Dark/Light Mode Button (Controls both IVI & Cluster displays) */}
+            {/* Rounded Icon-Only Dark/Light Mode Button (Controls IVI, Cluster & Open Headunit Day/Night) */}
             <button
               onClick={toggleTheme}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-xl border text-[11px] font-gauge font-bold transition-all ml-1 ${
+              aria-label={isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+              className={`w-8 h-8 rounded-full border flex items-center justify-center shrink-0 transition-all ml-1 ${
                 isLight
                   ? 'bg-slate-900 text-amber-300 border-black hover:bg-slate-800'
                   : 'bg-[#f5f4ef] text-slate-900 border-white hover:bg-[#e8e7e1]'
               }`}
-              title="Toggle Cluster & IVI Dark / Light Mode"
+              title={isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
             >
-              {isLight ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5 text-amber-500" />}
-              <span>{isLight ? 'DARK' : 'LIGHT'}</span>
+              {isLight ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4 text-amber-500" />}
             </button>
           </div>
         </div>
@@ -1063,9 +1063,9 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                 ) : (
                   <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center gap-2">
                     <Navigation className="w-7 h-7 text-sky-500" />
-                    <div className="text-xs font-gauge font-bold">CONNECT WI-FI OR HEADUNIT RELOADED</div>
+                    <div className="text-xs font-gauge font-bold">CONNECT WI-FI OR OPEN HEADUNIT</div>
                     <div className="text-[11px] text-slate-400">
-                      Connect Raspberry Pi to internet for live Google Maps, or install Headunit Reloaded for USB phone mirroring.
+                      Connect Raspberry Pi to internet for live Google Maps, or use Open Headunit for live USB Android Auto mirroring.
                     </div>
                   </div>
                 )}
@@ -1114,7 +1114,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                   {isPhoneConnected
                     ? hasExternalAaReceiver
                       ? `${externalAaName} ready on Display 0`
-                      : 'Install Headunit Reloaded on Pi for live USB phone Maps mirror'
+                      : 'Install bundled OpenHeadunit-4.2.1.apk for live USB phone Maps mirror'
                     : `Cluster Map: ${clusterMapsEnabled ? 'ON' : 'OFF'}`}
                 </span>
                 <span className="text-slate-500 shrink-0">
@@ -1338,6 +1338,14 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
               <div className="grid grid-cols-2 gap-2.5 my-auto">
                 <button
                   onClick={() => {
+                    try {
+                      if (window.IshminNativeBridge?.startOpenHeadunitWireless?.()) {
+                        onStartCarPlay();
+                        return;
+                      }
+                    } catch {
+                      // ignore
+                    }
                     onStartCarPlay();
                   }}
                   className={`p-3 rounded-xl border text-left transition-all ${
@@ -1348,7 +1356,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                 >
                   <div className="font-gauge font-bold text-sm">Apple CarPlay</div>
                   <div className="text-[11px] font-mono-telemetry text-slate-400">
-                    {isCarPlay ? 'Active in IVI Cards' : 'Tap to Link'}
+                    {isCarPlay ? 'Active on Display 0' : 'Open Headunit Wireless'}
                   </div>
                 </button>
 
@@ -1356,6 +1364,10 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                   onClick={() => {
                     try {
                       window.IshminNativeBridge?.scanUsbNow?.();
+                      if (window.IshminNativeBridge?.launchExternalAndroidAuto?.()) {
+                        onStartAndroidAuto();
+                        return;
+                      }
                     } catch {
                       // ignore
                     }
@@ -1369,21 +1381,28 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                 >
                   <div className="font-gauge font-bold text-sm">Android Auto</div>
                   <div className="text-[11px] font-mono-telemetry text-slate-400">
-                    {isAndroidAuto ? 'Active in IVI Cards' : 'Tap to Link'}
+                    {hasExternalAaReceiver ? `Launch ${externalAaName}` : isAndroidAuto ? 'Active on Display 0' : 'Tap to Link'}
                   </div>
                 </button>
               </div>
 
               {isPhoneConnected ? (
                 <button
-                  onClick={onDisconnectProjection}
+                  onClick={() => {
+                    try {
+                      window.IshminNativeBridge?.disconnectOpenHeadunit?.();
+                    } catch {
+                      // ignore
+                    }
+                    onDisconnectProjection();
+                  }}
                   className="py-1.5 rounded-xl border border-rose-500/40 text-rose-500 text-xs font-gauge font-bold"
                 >
-                  Disconnect ({projection.deviceModel})
+                  Disconnect ({connectedPhoneName})
                 </button>
               ) : (
                 <div className="text-[11px] font-mono-telemetry text-slate-400">
-                  Google Nav, Media &amp; Phone cards activate in place on USB link
+                  Powered by Open Headunit · Primary Display 0 only (Cluster isolated)
                 </div>
               )}
             </div>

@@ -50,8 +50,13 @@ declare global {
       isClusterReady: () => boolean;
       scanUsbNow?: () => void;
       hasExternalAaReceiver?: () => boolean;
+      isOpenHeadunitInstalled?: () => boolean;
       getExternalAaReceiverName?: () => string;
       launchExternalAndroidAuto?: () => boolean;
+      startOpenHeadunitWireless?: () => boolean;
+      disconnectOpenHeadunit?: () => void;
+      setOpenHeadunitNightMode?: (mode: 'day' | 'night' | 'auto') => void;
+      getOpenHeadunitSessionState?: () => string;
       dialPhoneNumber?: (number: string) => boolean;
     };
     IshminClusterBridge?: {
@@ -348,7 +353,14 @@ export default function App() {
             onSelectStreamingApp={(a) => telemetryService.setStreamingApp(a)}
             onStartCarPlay={() => telemetryService.startCarPlay()}
             onStartAndroidAuto={() => telemetryService.startAndroidAuto()}
-            onDisconnectProjection={() => telemetryService.disconnectProjection()}
+            onDisconnectProjection={() => {
+              try {
+                window.IshminNativeBridge?.disconnectOpenHeadunit?.();
+              } catch {
+                // ignore
+              }
+              telemetryService.disconnectProjection();
+            }}
             onNavigateTo={(screen) => setIviScreen(screen)}
             onToggleDriveMode={handleToggleDriveMode}
           />

@@ -1,6 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <queries>
+        <!-- Open Headunit (https://github.com/andreknieriem/open-headunit) -->
+        <package android:name="com.andrerinas.headunitrevived" />
+        <!-- Fallback Android Auto / CarPlay Receiver Packages -->
+        <package android:name="gb.xxy.hr" />
+        <package android:name="gb.xxy.trial" />
+        <package android:name="com.google.android.embedded.projection" />
+        <package android:name="cn.manstep.phonemirrorBox" />
+        <package android:name="com.zjinnova.zlink" />
+    </queries>
+
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
     <uses-feature android:name="android.hardware.usb.accessory" android:required="false" />
 
