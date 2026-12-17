@@ -52,6 +52,7 @@ declare global {
       hasExternalAaReceiver?: () => boolean;
       getExternalAaReceiverName?: () => string;
       launchExternalAndroidAuto?: () => boolean;
+      dialPhoneNumber?: (number: string) => boolean;
     };
     IshminClusterBridge?: {
       notifyClusterReady: () => void;
@@ -279,6 +280,7 @@ export default function App() {
           <NavigationScreen
             onBack={() => setIviScreen('dashboard')}
             ambientTempC={telemetryService.vehicleTrip.ambientTempC}
+            projection={telemetryService.projection}
           />
         );
       case 'telemetry':

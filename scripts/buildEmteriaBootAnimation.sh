@@ -11,22 +11,22 @@ OUT_ZIP="android/app/src/main/assets/boot/bootanimation.zip"
 rm -rf "$OUT_DIR"
 mkdir -p "$OUT_DIR/part0" "$OUT_DIR/part1" "android/app/src/main/assets/boot"
 
-# 12-frame smooth fade-in on pure #000000 (1024x600 landscape)
+# 12-frame smooth fade-in on pure #000000 (1024x600 landscape, rotated 180 deg to match user_rotation=2 mount from frame 1)
 for i in 0 1 2 3 4 5 6 7 8 9 10 11; do
   factor=$(python3 -c "print(f'{($i + 1) / 12.0:.3f}')")
   fname=$(printf "%04d.png" "$i")
   convert -size 1024x600 xc:'#000000' \
-    \( "$SRC" -resize 740x430 -evaluate multiply "$factor" \) \
+    \( "$SRC" -resize 740x430 -rotate 180 -evaluate multiply "$factor" \) \
     -gravity center -composite -strip -colors 256 PNG8:"$OUT_DIR/part0/$fname"
 done
 
-# Subtle 4-frame breathing loop while Android finishes booting
+# Subtle 4-frame breathing loop while Android finishes booting (rotated 180 deg)
 for pair in "0:0.96" "1:1.00" "2:0.96" "3:0.92"; do
   idx="${pair%%:*}"
   factor="${pair##*:}"
   fname=$(printf "%04d.png" "$idx")
   convert -size 1024x600 xc:'#000000' \
-    \( "$SRC" -resize 740x430 -evaluate multiply "$factor" \) \
+    \( "$SRC" -resize 740x430 -rotate 180 -evaluate multiply "$factor" \) \
     -gravity center -composite -strip -colors 256 PNG8:"$OUT_DIR/part1/$fname"
 done
 

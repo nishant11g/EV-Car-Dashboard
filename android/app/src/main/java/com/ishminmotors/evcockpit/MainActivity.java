@@ -1,11 +1,20 @@
 package com.ishminmotors.evcockpit;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
+import android.app.ActivityOptions;
 import android.app.PendingIntent;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothClass;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothManager;
+import android.bluetooth.BluetoothProfile;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.hardware.display.DisplayManager;
 import android.hardware.usb.UsbConstants;
@@ -13,6 +22,7 @@ import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbDeviceConnection;
 import android.hardware.usb.UsbInterface;
 import android.hardware.usb.UsbManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -32,18 +42,19 @@ import com.getcapacitor.BridgeActivity;
 import org.json.JSONObject;
 
 import java.util.HashMap;
+import java.util.List;
+import java.util.Set;
 
 /**
  * Ishmin Motors EV Cockpit v0.3 — Raspberry Pi 4B (emteria.OS Android 16) Host Activity.
- * - Display 0 (7.0" DSI Ribbon Touch): Primary IVI fullscreen kiosk.
+ * - Display 0 (7.0" DSI Ribbon Touch, 180-deg reverseLandscape): Primary IVI fullscreen kiosk.
  * - Display 1 (7.9" Micro-HDMI Non-Touch): Automatic ClusterPresentation (?mode=cluster_standalone)
- *   with presentation + non-default display fallback and cold-boot EDID retries.
- * - Root Boot Provisioner: Automatically installs Fiery Run bootanimation.zip, disables the RPi
- *   rainbow splash screen in /boot/config.txt, and locks this app as the persistent HOME launcher.
- * - Seamless Splash Handoff: Renders Fiery Run logo from instant launch through WebView mount,
- *   dissolving automatically once both IVI and Cluster finish rendering.
+ *   isolated strictly from USB/AOA Android Auto events.
+ * - Root Boot Provisioner: Installs 180-deg pre-rotated Fiery Run bootanimation.zip, disables
+ *   rainbow splash, applies early 180-deg rotation, and locks this app as persistent HOME launcher.
  * - USB Laptop Detection: Unlocks Admin Console automatically when a Laptop connects over USB.
- * - USB Phone Detection: Triggers Android Auto USB-AOA projection when a Smartphone connects over USB.
+ * - USB Phone Detection: Performs AOA v1/v2 handshake, resolves real USB/Bluetooth phone name,
+ *   and hands off live AAP video/HFP calls strictly on Display 0 if Headunit Reloaded/AutoKit is installed.
  */
 public class MainActivity extends BridgeActivity {
 
@@ -54,7 +65,7 @@ public class MainActivity extends BridgeActivity {
     private static final int AOA_PID_MAX = 0x2D05;
     private static final long USB_POLL_INTERVAL_MS = 2000L;
 
-    // Known real Android Auto Head Unit (AAP H.264 video) receiver packages on Android/emteria.OS
+    // Known real Android Auto Head Unit (AAP H.264 video + HFP audio) receiver packages on Android/emteria.OS
     private static final String[] EXTERNAL_AA_RECEIVER_PACKAGES = new String[] {
         "gb.xxy.hr",                             // Headunit Reloaded (Full)
         "gb.xxy.trial",                          // Headunit Reloaded (Trial)
@@ -75,6 +86,7 @@ public class MainActivity extends BridgeActivity {
     private boolean isPhoneUsbConnected = false;
     private String lastLaptopDeviceName = "";
     private String lastPhoneDeviceName = "";
+    private String cachedPreAoaPhoneName = "";
     private int lastAoaRequestedDeviceId = -1;
     private long lastExternalAaLaunchMs = 0L;
 
@@ -154,6 +166,13 @@ public class MainActivity extends BridgeActivity {
     @SuppressLint("AddJavascriptInterface")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // Apply 180-degree reverse landscape immediately before first frame renders on the 7" DSI screen
+        try {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE);
+        } catch (Exception ignored) {
+            // Ignore if orientation lock unsupported
+        }
+
         super.onCreate(savedInstanceState);
 
         try {
@@ -173,7 +192,7 @@ public class MainActivity extends BridgeActivity {
             primaryWebView.addJavascriptInterface(new IshminNativeBridge(), "IshminNativeBridge");
         }
 
-        // Silently provision emteria.OS bootanimation.zip, disable_splash=1, and HOME launcher via root
+        // Silently provision emteria.OS bootanimation.zip, disable_splash=1, early rotation, and HOME launcher via root
         try {
             EmteriaBootProvisioner.provisionIfNeeded(this);
             EmteriaBootProvisioner.autoEnableExternalDisplays(
@@ -257,9 +276,41 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public boolean launchExternalAndroidAuto() {
-            final boolean[] launched = new boolean[] { false };
-            runOnUiThread(() -> launched[0] = tryLaunchExternalAaReceiver(true));
-            return launched[0];
+            if (findInstalledExternalAaReceiver() == null) {
+                return false;
+            }
+            mainHandler.post(() -> tryLaunchExternalAaReceiver(true));
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean dialPhoneNumber(String rawNumber) {
+            if (rawNumber == null) {
+                return false;
+            }
+            String clean = rawNumber.replaceAll("[^0-9+*#]", "");
+            if (clean.isEmpty()) {
+                return false;
+            }
+            // If an external AAP receiver (Headunit Reloaded / AutoKit) is installed, launch it on Display 0
+            if (findInstalledExternalAaReceiver() != null) {
+                mainHandler.post(() -> tryLaunchExternalAaReceiver(true));
+                return true;
+            }
+            // Otherwise hand off to Android system dialer / Bluetooth HFP dialer on Display 0 only
+            Intent dialIntent = new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(clean)));
+            dialIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (dialIntent.resolveActivity(getPackageManager()) == null) {
+                return false;
+            }
+            mainHandler.post(() -> {
+                try {
+                    startActivityOnPrimaryDisplay(dialIntent);
+                } catch (Exception ignored) {
+                    // No system dialer available
+                }
+            });
+            return true;
         }
     }
 
@@ -362,9 +413,9 @@ public class MainActivity extends BridgeActivity {
         }
 
         if (phoneDevice != null) {
-            String phoneName = buildDeviceLabel(phoneDevice, "Android Smartphone (USB)");
-            boolean newlyConnected = !isPhoneUsbConnected || !phoneName.equals(lastPhoneDeviceName);
             boolean isAoaMode = isAndroidOpenAccessoryMode(phoneDevice);
+            String phoneName = resolveConnectedPhoneName(phoneDevice, isAoaMode);
+            boolean newlyConnected = !isPhoneUsbConnected || !phoneName.equals(lastPhoneDeviceName);
 
             if (newlyConnected) {
                 isPhoneUsbConnected = true;
@@ -377,13 +428,17 @@ public class MainActivity extends BridgeActivity {
                 );
             }
 
-            if (!isAoaMode && lastAoaRequestedDeviceId != phoneDevice.getDeviceId()) {
+            if (isAoaMode) {
+                // If Headunit Reloaded / AutoKit is installed on the Pi, hand off live AAP video/HFP on Display 0 ONLY
+                tryLaunchExternalAaReceiver(false);
+            } else if (lastAoaRequestedDeviceId != phoneDevice.getDeviceId()) {
                 lastAoaRequestedDeviceId = phoneDevice.getDeviceId();
                 requestUsbPermissionAndHandshake(phoneDevice);
             }
         } else if (isPhoneUsbConnected) {
             isPhoneUsbConnected = false;
             lastPhoneDeviceName = "";
+            cachedPreAoaPhoneName = "";
             lastAoaRequestedDeviceId = -1;
             dispatchUsbEvent("PHONE_USB_AA", false, "", "USB_AOA");
         }
@@ -391,9 +446,9 @@ public class MainActivity extends BridgeActivity {
 
     private void handleAttachedUsbDevice(UsbDevice device) {
         if (isPhoneUsbDevice(device)) {
-            isPhoneUsbConnected = true;
-            lastPhoneDeviceName = buildDeviceLabel(device, "Android Smartphone (USB)");
             boolean isAoaMode = isAndroidOpenAccessoryMode(device);
+            isPhoneUsbConnected = true;
+            lastPhoneDeviceName = resolveConnectedPhoneName(device, isAoaMode);
 
             dispatchUsbEvent(
                 "PHONE_USB_AA",
@@ -402,7 +457,9 @@ public class MainActivity extends BridgeActivity {
                 isAoaMode ? "USB_AOA_ACTIVE" : "USB_AOA_CONNECTING"
             );
 
-            if (!isAoaMode) {
+            if (isAoaMode) {
+                tryLaunchExternalAaReceiver(false);
+            } else {
                 lastAoaRequestedDeviceId = device.getDeviceId();
                 requestUsbPermissionAndHandshake(device);
             }
@@ -447,13 +504,17 @@ public class MainActivity extends BridgeActivity {
             return;
         }
         if (isAndroidOpenAccessoryMode(device)) {
-            dispatchUsbEvent(
-                "PHONE_USB_AA",
-                true,
-                buildDeviceLabel(device, "Android Auto Phone (USB-AOA)"),
-                "USB_AOA_ACTIVE"
-            );
+            String label = resolveConnectedPhoneName(device, true);
+            lastPhoneDeviceName = label;
+            dispatchUsbEvent("PHONE_USB_AA", true, label, "USB_AOA_ACTIVE");
+            mainHandler.post(() -> tryLaunchExternalAaReceiver(false));
             return;
+        }
+
+        // Capture real phone name BEFORE AOA re-enumeration replaces USB strings with generic "Android"
+        String preAoaLabel = resolveConnectedPhoneName(device, false);
+        if (preAoaLabel != null && !preAoaLabel.isEmpty()) {
+            cachedPreAoaPhoneName = preAoaLabel;
         }
 
         new Thread(() -> {
@@ -480,7 +541,8 @@ public class MainActivity extends BridgeActivity {
 
                     // Step 3: AOA START (0x35 / 53) — switches smartphone into Android Auto USB Accessory mode
                     int startRes = conn.controlTransfer(0x40, 53, 0, 0, null, 0, 600);
-                    String label = buildDeviceLabel(device, "Android Smartphone (USB-AOA v" + aoaVersion + ")");
+                    String label = resolveConnectedPhoneName(device, false);
+                    lastPhoneDeviceName = label;
                     dispatchUsbEvent(
                         "PHONE_USB_AA",
                         true,
@@ -534,6 +596,16 @@ public class MainActivity extends BridgeActivity {
         return null;
     }
 
+    private void startActivityOnPrimaryDisplay(Intent intent) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            ActivityOptions options = ActivityOptions.makeBasic();
+            options.setLaunchDisplayId(Display.DEFAULT_DISPLAY);
+            startActivity(intent, options.toBundle());
+        } else {
+            startActivity(intent);
+        }
+    }
+
     private boolean tryLaunchExternalAaReceiver(boolean force) {
         String pkg = findInstalledExternalAaReceiver();
         if (pkg == null) {
@@ -547,7 +619,8 @@ public class MainActivity extends BridgeActivity {
             Intent launchIntent = getPackageManager().getLaunchIntentForPackage(pkg);
             if (launchIntent != null) {
                 launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(launchIntent);
+                // Strictly pin live Android Auto to Display 0 (7" IVI) so Display 1 (7.9" Cluster) is untouched
+                startActivityOnPrimaryDisplay(launchIntent);
                 lastExternalAaLaunchMs = now;
                 return true;
             }
@@ -625,6 +698,152 @@ public class MainActivity extends BridgeActivity {
         return false;
     }
 
+    /**
+     * Resolves the real user-visible smartphone name:
+     * 1. Paired/connected Bluetooth phone name (e.g. "Nishant's Galaxy S24") if Bluetooth permission is granted.
+     * 2. Real USB Manufacturer + Product model (e.g. "Samsung SM-S918B", "OnePlus CPH2447").
+     * 3. Cached pre-AOA USB name (so AOA re-enumeration to 0x18D1:0x2D00 does not overwrite the real phone name).
+     * 4. USB Vendor ID -> OEM Brand name fallback.
+     */
+    private String resolveConnectedPhoneName(UsbDevice device, boolean isAoaMode) {
+        String btName = getConnectedBluetoothPhoneName();
+        if (btName != null && !btName.isEmpty()) {
+            if (!isAoaMode) {
+                cachedPreAoaPhoneName = btName;
+            }
+            return btName;
+        }
+
+        String usbLabel = buildMeaningfulUsbPhoneLabel(device);
+        if (usbLabel != null && !usbLabel.isEmpty()) {
+            if (!isAoaMode) {
+                cachedPreAoaPhoneName = usbLabel;
+            }
+            return usbLabel;
+        }
+
+        if (cachedPreAoaPhoneName != null && !cachedPreAoaPhoneName.isEmpty()) {
+            return cachedPreAoaPhoneName;
+        }
+
+        String vendorBrand = getUsbVendorBrand(device != null ? device.getVendorId() : 0);
+        if (!vendorBrand.isEmpty()) {
+            return vendorBrand + " Phone";
+        }
+        return "Android Phone";
+    }
+
+    @SuppressLint("MissingPermission")
+    private String getConnectedBluetoothPhoneName() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
+                    != PackageManager.PERMISSION_GRANTED) {
+                return "";
+            }
+            BluetoothManager btManager = (BluetoothManager) getSystemService(Context.BLUETOOTH_SERVICE);
+            if (btManager == null) {
+                return "";
+            }
+            // Prefer actively connected HFP / A2DP Bluetooth phone first
+            int[] profiles = new int[] { BluetoothProfile.HEADSET, BluetoothProfile.A2DP };
+            for (int profile : profiles) {
+                try {
+                    List<BluetoothDevice> connected = btManager.getConnectedDevices(profile);
+                    if (connected != null) {
+                        for (BluetoothDevice dev : connected) {
+                            if (dev != null && dev.getName() != null && !dev.getName().trim().isEmpty()) {
+                                return dev.getName().trim();
+                            }
+                        }
+                    }
+                } catch (Exception ignored) {
+                    // Profile unavailable
+                }
+            }
+            // Fallback: check bonded phone-class Bluetooth device if only one phone is paired
+            BluetoothAdapter adapter = btManager.getAdapter();
+            if (adapter != null && adapter.isEnabled()) {
+                Set<BluetoothDevice> bonded = adapter.getBondedDevices();
+                if (bonded != null) {
+                    for (BluetoothDevice dev : bonded) {
+                        if (dev != null
+                            && dev.getBluetoothClass() != null
+                            && dev.getBluetoothClass().getMajorDeviceClass() == BluetoothClass.Device.Major.PHONE
+                            && dev.getName() != null
+                            && !dev.getName().trim().isEmpty()) {
+                            return dev.getName().trim();
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // Bluetooth unavailable or permission denied
+        }
+        return "";
+    }
+
+    private String buildMeaningfulUsbPhoneLabel(UsbDevice device) {
+        if (device == null) {
+            return "";
+        }
+        String manufacturer = device.getManufacturerName() != null ? device.getManufacturerName().trim() : "";
+        String product = device.getProductName() != null ? device.getProductName().trim() : "";
+
+        boolean prodUseful = !product.isEmpty() && !isGenericUsbName(product);
+        boolean mfgUseful = !manufacturer.isEmpty() && !isGenericUsbName(manufacturer);
+
+        if (prodUseful) {
+            if (mfgUseful && !product.toLowerCase().contains(manufacturer.toLowerCase())) {
+                return manufacturer + " " + product;
+            }
+            return product;
+        }
+
+        String vendorBrand = getUsbVendorBrand(device.getVendorId());
+        if (mfgUseful) {
+            return manufacturer + " Phone";
+        }
+        if (!vendorBrand.isEmpty() && !isAndroidOpenAccessoryMode(device)) {
+            return vendorBrand + " Phone";
+        }
+        return "";
+    }
+
+    private boolean isGenericUsbName(String raw) {
+        String lower = raw.trim().toLowerCase();
+        return lower.isEmpty()
+            || lower.equals("android")
+            || lower.equals("android accessory")
+            || lower.equals("android auto")
+            || lower.equals("usb device")
+            || lower.equals("smartphone")
+            || lower.equals("mtp")
+            || lower.equals("adb interface")
+            || lower.equals("google")
+            || lower.equals("qualcomm");
+    }
+
+    private String getUsbVendorBrand(int vid) {
+        switch (vid) {
+            case 0x04E8: return "Samsung";
+            case 0x18D1: return "Google Pixel";
+            case 0x2A70: return "OnePlus";
+            case 0x2717: return "Xiaomi";
+            case 0x22D9: return "OPPO / Realme";
+            case 0x2D95: return "Vivo";
+            case 0x22B8: return "Motorola";
+            case 0x2970: return "Nothing";
+            case 0x0FCE: return "Sony Xperia";
+            case 0x12D1: return "Huawei / Honor";
+            case 0x0B05: return "ASUS";
+            case 0x1004: return "LG";
+            case 0x2E04: return "Nokia";
+            case 0x05AC: return "Apple iPhone";
+            default: return "";
+        }
+    }
+
     private String buildDeviceLabel(UsbDevice device, String fallback) {
         String manufacturer = device.getManufacturerName();
         String product = device.getProductName();
@@ -636,7 +855,7 @@ public class MainActivity extends BridgeActivity {
             return product.trim();
         }
         if (manufacturer != null && !manufacturer.trim().isEmpty()) {
-            return manufacturer.trim() + " Smartphone (USB)";
+            return manufacturer.trim() + " Device (USB)";
         }
         return fallback;
     }
