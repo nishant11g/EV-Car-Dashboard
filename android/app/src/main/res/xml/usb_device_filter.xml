@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android Open Accessory (AOA) & Google Pixel -->
+    <usb-device vendor-id="6353" />
+    <!-- Samsung -->
+    <usb-device vendor-id="1256" />
+    <!-- OnePlus -->
+    <usb-device vendor-id="10765" />
+    <!-- Xiaomi -->
+    <usb-device vendor-id="10007" />
+    <!-- OPPO / Realme -->
+    <usb-device vendor-id="8921" />
+    <!-- Vivo -->
+    <usb-device vendor-id="11705" />
+    <!-- Motorola -->
+    <usb-device vendor-id="8888" />
+    <!-- Sony -->
+    <usb-device vendor-id="4046" />
+    <!-- Huawei -->
+    <usb-device vendor-id="4817" />
+    <!-- Nothing -->
+    <usb-device vendor-id="12374" />
+    <!-- Apple (USB CarPlay / iPhone) -->
+    <usb-device vendor-id="1452" />
+
+    <!-- USB Laptop Admin Serial / Bridge Adapters (FTDI, CP210x, CH340, Prolific) -->
+    <usb-device vendor-id="1027" />
+    <usb-device vendor-id="4292" />
+    <usb-device vendor-id="6790" />
+    <usb-device vendor-id="1659" />
+    <!-- Generic CDC-ACM Laptop Bridge -->
+    <usb-device class="2" />
+</resources>

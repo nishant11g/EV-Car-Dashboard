@@ -65,14 +65,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     <div
       className={`relative w-full h-full flex flex-col justify-between p-4 overflow-y-auto select-none font-sans transition-colors duration-300 ${
         isLight
-          ? 'bg-gradient-to-br from-[#f8fafc] via-[#edf2f7] to-[#e2e8f0] text-slate-800'
+          ? 'bg-[#ecebe6] text-slate-900'
           : 'bg-[#070b14] text-white'
       }`}
     >
       {/* Top Header */}
       <div
         className={`flex items-center justify-between pb-3 border-b ${
-          isLight ? 'border-slate-200' : 'border-slate-800'
+          isLight ? 'border-black' : 'border-white'
         }`}
       >
         <div className="flex items-center gap-3">
@@ -80,8 +80,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             onClick={onBack}
             className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-gauge font-bold transition-colors ${
               isLight
-                ? 'bg-white hover:bg-slate-100 border-slate-300 text-slate-800 shadow-xs'
-                : 'bg-[#0e1424] hover:border-cyan-500 border-slate-700 text-slate-200'
+                ? 'bg-[#f5f4ef] hover:bg-[#e5e4dd] border-black text-slate-900 shadow-xs'
+                : 'bg-[#0e1424] hover:bg-slate-800 border-white text-slate-200'
             }`}
           >
             <ArrowLeft className={`w-4 h-4 ${isLight ? 'text-sky-600' : 'text-cyan-400'}`} />
@@ -97,20 +97,20 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </h2>
             <span
               className={`text-[11px] font-mono-telemetry ${
-                isLight ? 'text-slate-500' : 'text-slate-400'
+                isLight ? 'text-slate-600' : 'text-slate-400'
               }`}
             >
-              SILVER-ICE LUMINESCENT THEME · POWERTRAIN CALIBRATION · SAFETY BUZZER
+              PALE WHITE DAY THEME · POWERTRAIN CALIBRATION · SAFETY BUZZER
             </span>
           </div>
         </div>
 
         <div
           className={`flex items-center gap-2 text-xs font-mono-telemetry ${
-            isLight ? 'text-slate-500' : 'text-slate-400'
+            isLight ? 'text-slate-600' : 'text-slate-400'
           }`}
         >
-          <span>ISHMIN COCKPIT BUILD v2.4-AOSP15</span>
+          <span>ISHMIN COCKPIT v0.3 · emteria.OS</span>
         </div>
       </div>
 
@@ -118,12 +118,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       <div className="grid grid-cols-12 gap-3.5 my-3 flex-1 items-stretch">
         {/* Drive Mode & Regen Column */}
         <div className="col-span-6 space-y-3.5">
-          {/* THEME SELECTION CARD (Matching user reference image) */}
+          {/* THEME SELECTION CARD */}
           <div
             className={`p-4 rounded-2xl border shadow-sm transition-all ${
               isLight
-                ? 'bg-white/95 border-slate-200 shadow-slate-200/50'
-                : 'bg-[#0b101c] border-slate-800 shadow-md'
+                ? 'bg-[#f5f4ef] border-black'
+                : 'bg-[#0b101c] border-white shadow-md'
             }`}
           >
             <div className="flex items-center justify-between mb-3">
@@ -154,8 +154,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 onClick={() => setTheme('light')}
                 className={`p-3.5 rounded-xl border text-left flex flex-col justify-between transition-all ${
                   isLight
-                    ? 'bg-sky-50/80 border-sky-500 ring-2 ring-sky-500/30 shadow-md text-slate-900'
-                    : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700'
+                    ? 'bg-sky-50/80 border-black ring-2 ring-sky-500/30 shadow-md text-slate-900'
+                    : 'bg-slate-900 border-white text-slate-300 hover:bg-slate-800'
                 }`}
               >
                 <div className="flex items-center justify-between w-full mb-2">
@@ -183,8 +183,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 onClick={() => setTheme('dark')}
                 className={`p-3.5 rounded-xl border text-left flex flex-col justify-between transition-all ${
                   !isLight
-                    ? 'bg-cyan-950/40 border-cyan-500 ring-2 ring-cyan-500/30 shadow-md text-white'
-                    : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                    ? 'bg-cyan-950/40 border-white ring-2 ring-cyan-500/30 shadow-md text-white'
+                    : 'bg-[#eae9e3] border-black text-slate-800 hover:bg-[#e1e0d9]'
                 }`}
               >
                 <div className="flex items-center justify-between w-full mb-2">
@@ -213,8 +213,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <div
             className={`p-4 rounded-2xl border shadow-sm transition-all ${
               isLight
-                ? 'bg-white/95 border-slate-200 shadow-slate-200/50'
-                : 'bg-[#0b101c] border-slate-800 shadow-md'
+                ? 'bg-[#f5f4ef] border-black'
+                : 'bg-[#0b101c] border-white shadow-md'
             }`}
           >
             <div className="flex items-center justify-between mb-3">
@@ -247,8 +247,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                           ? 'bg-emerald-50 border-emerald-500 text-emerald-700 shadow-sm'
                           : 'bg-emerald-950/60 border-emerald-500 text-emerald-400 shadow-md'
                         : isLight
-                        ? 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300'
-                        : 'bg-[#070b14] border-slate-800 text-slate-400 hover:border-slate-700'
+                        ? 'bg-[#eae9e3] border-black text-slate-700 hover:bg-[#e1e0d9]'
+                        : 'bg-[#070b14] border-white text-slate-300 hover:bg-slate-800'
                     }`}
                   >
                     <span className="font-gauge font-bold text-sm">{mode}</span>
@@ -265,8 +265,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <div
             className={`p-4 rounded-2xl border shadow-sm transition-all ${
               isLight
-                ? 'bg-white/95 border-slate-200 shadow-slate-200/50'
-                : 'bg-[#0b101c] border-slate-800 shadow-md'
+                ? 'bg-[#f5f4ef] border-black'
+                : 'bg-[#0b101c] border-white shadow-md'
             }`}
           >
             <div className="flex items-center justify-between mb-3">
@@ -293,8 +293,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                           ? 'bg-sky-50 border-sky-500 text-sky-700 shadow-sm'
                           : 'bg-cyan-950/60 border-cyan-400 text-cyan-300 shadow-md'
                         : isLight
-                        ? 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300'
-                        : 'bg-[#070b14] border-slate-800 text-slate-400 hover:border-slate-700'
+                        ? 'bg-[#eae9e3] border-black text-slate-700 hover:bg-[#e1e0d9]'
+                        : 'bg-[#070b14] border-white text-slate-300 hover:bg-slate-800'
                     }`}
                   >
                     <span className="font-gauge font-bold text-sm">LVL {lvl}</span>
@@ -314,8 +314,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <div
             className={`p-4 rounded-2xl border shadow-sm transition-all ${
               isLight
-                ? 'bg-white/95 border-slate-200 shadow-slate-200/50'
-                : 'bg-[#0b101c] border-slate-800 shadow-md'
+                ? 'bg-[#f5f4ef] border-black'
+                : 'bg-[#0b101c] border-white shadow-md'
             }`}
           >
             <div className="flex items-center justify-between mb-2">
@@ -359,8 +359,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <div
             className={`p-4 rounded-2xl border shadow-sm transition-all ${
               isLight
-                ? 'bg-white/95 border-slate-200 shadow-slate-200/50'
-                : 'bg-[#0b101c] border-slate-800 shadow-md'
+                ? 'bg-[#f5f4ef] border-black'
+                : 'bg-[#0b101c] border-white shadow-md'
             }`}
           >
             <div className="flex items-center justify-between mb-2">
@@ -376,7 +376,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
             <p
               className={`text-xs mb-3 leading-relaxed ${
-                isLight ? 'text-slate-500' : 'text-slate-400'
+                isLight ? 'text-slate-600' : 'text-slate-400'
               }`}
             >
               Dedicated secondary buzzer ensures turn signal clicks and seatbelt alerts remain audible if the Android media stack freezes.
@@ -385,14 +385,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             <div
               className={`flex items-center justify-between p-3 rounded-xl border ${
                 isLight
-                  ? 'bg-slate-50 border-slate-200'
-                  : 'bg-[#070b14] border-slate-800'
+                  ? 'bg-[#eae9e3] border-black'
+                  : 'bg-[#070b14] border-white'
               }`}
             >
               <div className="flex items-center gap-2">
                 <Shield className="w-4 h-4 text-emerald-500" />
                 <span
-                  className={`text-xs ${isLight ? 'text-slate-800' : 'text-slate-200'}`}
+                  className={`text-xs ${isLight ? 'text-slate-900' : 'text-slate-200'}`}
                 >
                   Secondary 85dB Piezoceramic Chime
                 </span>
@@ -401,8 +401,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 onClick={testSecondaryBuzzer}
                 className={`font-gauge text-xs px-3 py-1.5 rounded-lg border transition-colors ${
                   isLight
-                    ? 'bg-white hover:bg-slate-100 text-sky-700 border-slate-300 shadow-xs'
-                    : 'bg-slate-800 hover:bg-slate-700 text-cyan-400 border-slate-700'
+                    ? 'bg-[#f5f4ef] hover:bg-[#e1e0d9] text-sky-700 border-black shadow-xs'
+                    : 'bg-slate-800 hover:bg-slate-700 text-cyan-400 border-white'
                 }`}
               >
                 {soundTestPlayed ? 'CHIME SOUNDING...' : 'TEST CHIME'}

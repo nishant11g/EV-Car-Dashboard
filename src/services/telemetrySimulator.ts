@@ -311,8 +311,21 @@ class TelemetryService {
       if (savedConfig) {
         this.cloudDbConfig = { ...this.cloudDbConfig, ...JSON.parse(savedConfig) };
       }
+      const savedClusterMaps = localStorage.getItem('ishmin_cluster_maps');
+      if (savedClusterMaps === 'true') {
+        this.clusterMapsEnabled = true;
+      }
     } catch {
       // ignore
+    }
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', (e) => {
+        if (e.key === 'ishmin_cluster_maps') {
+          this.clusterMapsEnabled = e.newValue === 'true';
+          this.notify();
+        }
+      });
     }
 
     this.initHistory();
@@ -672,6 +685,11 @@ class TelemetryService {
 
   public toggleClusterMaps() {
     this.clusterMapsEnabled = !this.clusterMapsEnabled;
+    try {
+      localStorage.setItem('ishmin_cluster_maps', String(this.clusterMapsEnabled));
+    } catch {
+      // ignore
+    }
     this.notify();
   }
 
@@ -776,6 +794,19 @@ class TelemetryService {
         this.notify();
       }, 400);
     }, 400);
+  }
+
+  public connectUsbAndroidAuto(deviceName?: string, _protocol?: string) {
+    this.projection.activeType = 'ANDROID_AUTO';
+    this.projection.connectionMode = 'USB_WIRED';
+    this.projection.deviceModel = deviceName && deviceName.trim() ? deviceName.trim() : 'Android Smartphone (USB)';
+    this.projection.wirelessBtPaired = true;
+    this.projection.latencyMs = 12;
+    this.projection.screenResolution = '1024x600 @ 60fps (USB)';
+    this.projection.audioChannels = { mediaMusic: true, voiceGuidance: true, phoneCall: true };
+    this.projection.projectionState = 'ACTIVE_STREAMING';
+    this.projection.certStatus = 'VERIFIED_GAL_GOOGLE';
+    this.notify();
   }
 
   public disconnectProjection() {

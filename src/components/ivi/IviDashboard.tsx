@@ -198,30 +198,30 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
     }
   };
 
-  // Helper styles
+  // Helper styles — Pale off-white with black outlines in Light Mode; Deep obsidian with white outlines in Dark Mode
   const tileBase = isLight
-    ? 'bg-white/95 border-slate-200 hover:border-sky-400 text-slate-800 shadow-xs'
-    : 'bg-[#0d121c] border-slate-800 hover:border-cyan-500/50 text-white shadow-md';
+    ? 'bg-[#f5f4ef] border-black hover:border-black text-slate-900 shadow-xs'
+    : 'bg-[#0d121c] border-white hover:border-white text-white shadow-md';
 
   const tileActive = isLight
-    ? 'ring-2 ring-sky-500/40 border-sky-500 bg-sky-50/40'
-    : 'ring-1 ring-cyan-400/50 border-cyan-500 bg-[#101829]';
+    ? 'ring-2 ring-sky-600/35 border-black bg-[#eae9e2] text-slate-900 shadow-sm'
+    : 'ring-2 ring-cyan-400/50 border-white bg-[#101829] text-white shadow-md';
 
   // ================= FULL-SCREEN 100% SUBVIEWS (Battery / FM / Phone / Temp) =================
   if (fullScreenItem !== 'none') {
     return (
       <div
         className={`w-full h-full flex flex-col justify-between p-4 select-none font-sans ${
-          isLight ? 'bg-[#f4f7fb] text-slate-900' : 'bg-[#070b14] text-white'
+          isLight ? 'bg-[#ecebe6] text-slate-900' : 'bg-[#070b14] text-white'
         }`}
       >
-        <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+        <div className={`flex items-center justify-between pb-3 border-b ${isLight ? 'border-black' : 'border-white'}`}>
           <button
             onClick={() => setFullScreenItem('none')}
             className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-gauge font-bold ${
               isLight
-                ? 'bg-white border-slate-300 text-slate-800 hover:bg-slate-100'
-                : 'bg-[#0e1424] border-slate-700 text-slate-200 hover:border-cyan-500'
+                ? 'bg-[#f5f4ef] border-black text-slate-900 hover:bg-[#e5e4dd]'
+                : 'bg-[#0e1424] border-white text-slate-200 hover:bg-slate-800'
             }`}
           >
             <ArrowLeft className="w-4 h-4 text-cyan-500" />
@@ -369,10 +369,10 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                       onClick={() => onSelectFmStation(idx)}
                       className={`p-3 rounded-xl border text-center transition-all ${
                         idx === fmStationIndex
-                          ? 'bg-sky-600 text-white border-sky-500 font-bold'
+                          ? 'bg-sky-600 text-white border-black dark:border-white font-bold'
                           : isLight
-                          ? 'bg-slate-50 border-slate-200 text-slate-700'
-                          : 'bg-[#080d17] border-slate-800 text-slate-300'
+                          ? 'bg-[#eae9e3] border-black text-slate-800'
+                          : 'bg-[#080d17] border-white text-slate-200'
                       }`}
                     >
                       <div className="font-gauge text-base">{st.freqMhz}</div>
@@ -390,10 +390,10 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                       onClick={() => onSelectStreamingApp(app)}
                       className={`py-2.5 px-3 rounded-xl border text-xs font-gauge font-bold transition-all ${
                         streamingApp === app
-                          ? 'bg-emerald-600 text-white border-emerald-500'
+                          ? 'bg-emerald-600 text-white border-black dark:border-white'
                           : isLight
-                          ? 'bg-slate-50 border-slate-200 text-slate-700'
-                          : 'bg-[#080d17] border-slate-800 text-slate-300'
+                          ? 'bg-[#eae9e3] border-black text-slate-800'
+                          : 'bg-[#080d17] border-white text-slate-200'
                       }`}
                     >
                       {app}
@@ -522,7 +522,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
   return (
     <div
       className={`relative w-full h-full grid grid-cols-12 gap-2 p-2.5 select-none font-sans overflow-hidden transition-colors duration-200 ${
-        isLight ? 'bg-[#edf2f7] text-slate-900' : 'bg-[#070b14] text-white'
+        isLight ? 'bg-[#ecebe6] text-slate-900' : 'bg-[#070b14] text-white'
       }`}
     >
       {/* ==================== LEFT 25% COLUMN (col-span-3): NAVIGATION | FM | PHONE ==================== */}
@@ -543,7 +543,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
 
           <div
             className={`relative flex-1 my-1.5 rounded-xl overflow-hidden border ${
-              isLight ? 'border-slate-200 bg-sky-50/70' : 'border-slate-800 bg-[#050912]'
+              isLight ? 'border-black bg-[#e8eceb]' : 'border-white bg-[#050912]'
             }`}
           >
             <svg viewBox="0 0 160 90" className="w-full h-full">
@@ -702,7 +702,11 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
         >
           <button
             onClick={() => onStepVolume(5)}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-sky-500/10 text-xs font-gauge font-bold"
+            className={`flex items-center gap-1 px-2.5 py-1 rounded-xl border text-xs font-gauge font-bold ${
+              isLight
+                ? 'bg-[#eae9e3] border-black text-slate-900 hover:bg-[#dfded7]'
+                : 'border-white hover:bg-sky-500/10'
+            }`}
             title="Increase Volume"
           >
             <Volume2 className="w-3.5 h-3.5 text-sky-500" />
@@ -710,8 +714,8 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
           </button>
 
           <div className="flex-1 flex items-center gap-2">
-            <span className="text-[10px] font-gauge font-bold uppercase text-slate-400">VOL</span>
-            <div className="flex-1 h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+            <span className="text-[10px] font-gauge font-bold uppercase text-slate-500">VOL</span>
+            <div className={`flex-1 h-2 rounded-full overflow-hidden ${isLight ? 'bg-[#d8d7d0]' : 'bg-slate-800'}`}>
               <div
                 className={`h-full rounded-full transition-all ${
                   isSystemMuted ? 'bg-rose-500' : 'bg-sky-500'
@@ -727,7 +731,11 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
           <div className="flex items-center gap-1.5">
             <button
               onClick={() => onStepVolume(-5)}
-              className="p-1.5 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-sky-500/10"
+              className={`p-1.5 rounded-xl border ${
+                isLight
+                  ? 'bg-[#eae9e3] border-black text-slate-900 hover:bg-[#dfded7]'
+                  : 'border-white hover:bg-sky-500/10'
+              }`}
               title="Decrease Volume"
             >
               <Minus className="w-3.5 h-3.5" />
@@ -736,8 +744,12 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
               onClick={onToggleMute}
               className={`p-1.5 rounded-xl border transition-colors ${
                 isSystemMuted
-                  ? 'bg-rose-600 text-white border-rose-500'
-                  : 'border-slate-300 dark:border-slate-700 hover:bg-rose-500/10'
+                  ? isLight
+                    ? 'bg-rose-600 text-white border-black'
+                    : 'bg-rose-600 text-white border-white'
+                  : isLight
+                  ? 'bg-[#eae9e3] border-black text-slate-900 hover:bg-rose-100'
+                  : 'border-white hover:bg-rose-500/10'
               }`}
               title={isSystemMuted ? 'Unmute' : 'Mute'}
             >
@@ -749,8 +761,8 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
               onClick={toggleTheme}
               className={`flex items-center gap-1 px-2.5 py-1 rounded-xl border text-[11px] font-gauge font-bold transition-all ml-1 ${
                 isLight
-                  ? 'bg-slate-900 text-amber-300 border-slate-800 hover:bg-slate-800'
-                  : 'bg-white text-slate-900 border-slate-200 hover:bg-slate-100'
+                  ? 'bg-slate-900 text-amber-300 border-black hover:bg-slate-800'
+                  : 'bg-[#f5f4ef] text-slate-900 border-white hover:bg-[#e8e7e1]'
               }`}
               title="Toggle Cluster & IVI Dark / Light Mode"
             >
@@ -792,12 +804,21 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
             <span className="w-2.5 h-2.5 border border-dashed border-current rounded-[2px]" />
           </button>
 
-          {/* 1. HOME DEFAULT (Numbers & Necessary Info Only) */}
+          {/* 1. HOME DEFAULT (Ishmin Motors Brand Lockup + Numbers & Necessary Info Only) */}
           {centerFocus === 'home' && (
             <div
               onClick={() => onNavigateTo('telemetry')}
               className="flex-1 flex flex-col items-center justify-center cursor-pointer gap-2"
             >
+              <img
+                src={
+                  isLight
+                    ? '/assets/branding/ishmin-motors-logo-light.png'
+                    : '/assets/branding/ishmin-motors-logo.png'
+                }
+                alt="Ishmin Motors"
+                className="h-8 w-auto object-contain mb-1 select-none"
+              />
               <div className="flex items-baseline gap-2">
                 <span className="font-gauge text-6xl font-bold tabular-nums leading-none">
                   {Math.round(motorTelemetry.speedKmh)}
@@ -846,7 +867,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
               <div
                 onClick={() => onNavigateTo('navigation')}
                 className={`relative flex-1 my-2 rounded-xl overflow-hidden border cursor-pointer ${
-                  isLight ? 'border-slate-200 bg-sky-50' : 'border-slate-800 bg-[#050a14]'
+                  isLight ? 'border-black bg-[#e8eceb]' : 'border-white bg-[#050a14]'
                 }`}
               >
                 <svg viewBox="0 0 360 180" className="w-full h-full">
@@ -879,10 +900,12 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                     }
                     className={`w-9 h-9 rounded-full flex items-center justify-center border shadow-md transition-all ${
                       clusterMapsEnabled
-                        ? 'bg-emerald-600 border-emerald-400 text-white'
+                        ? isLight
+                          ? 'bg-emerald-600 border-black text-white'
+                          : 'bg-emerald-600 border-white text-white'
                         : isLight
-                        ? 'bg-white border-slate-300 text-slate-700 hover:border-sky-500'
-                        : 'bg-[#0d1424] border-slate-700 text-cyan-300 hover:border-cyan-400'
+                        ? 'bg-[#f5f4ef] border-black text-slate-800 hover:bg-[#e5e4dd]'
+                        : 'bg-[#0d1424] border-white text-cyan-300 hover:bg-slate-800'
                     }`}
                   >
                     <MapPin className="w-4 h-4" />
@@ -893,8 +916,8 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                     title="Maximize Navigation to Full Screen"
                     className={`w-9 h-9 rounded-full flex items-center justify-center border shadow-md transition-all ${
                       isLight
-                        ? 'bg-white border-slate-300 text-slate-700 hover:border-sky-500'
-                        : 'bg-[#0d1424] border-slate-700 text-cyan-300 hover:border-cyan-400'
+                        ? 'bg-[#f5f4ef] border-black text-slate-800 hover:bg-[#e5e4dd]'
+                        : 'bg-[#0d1424] border-white text-cyan-300 hover:bg-slate-800'
                     }`}
                   >
                     <Maximize2 className="w-4 h-4" />
@@ -904,7 +927,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
 
               <div className="flex items-center justify-between text-xs font-mono-telemetry pr-8">
                 <span className="font-bold">ETA 11:05 AM</span>
-                <span className="text-slate-400 tabular-nums">
+                <span className="text-slate-500 tabular-nums">
                   2.5 km · Cluster Map: {clusterMapsEnabled ? 'ON' : 'OFF'}
                 </span>
               </div>
@@ -925,9 +948,9 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
               </div>
 
               <div className="grid grid-cols-2 gap-3 my-auto">
-                <div className={`p-3 rounded-xl border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#080d17] border-slate-800'}`}>
-                  <span className="text-[11px] font-gauge text-slate-400 block">PACK A</span>
-                  <div className="font-gauge text-3xl font-bold tabular-nums text-emerald-500">
+                <div className={`p-3 rounded-xl border ${isLight ? 'bg-[#eae9e3] border-black' : 'bg-[#080d17] border-white'}`}>
+                  <span className="text-[11px] font-gauge text-slate-500 block">PACK A</span>
+                  <div className="font-gauge text-3xl font-bold tabular-nums text-emerald-600">
                     {bms.packASoc.toFixed(0)}%
                   </div>
                   <div className="text-xs font-mono-telemetry mt-1">
@@ -935,9 +958,9 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                   </div>
                 </div>
 
-                <div className={`p-3 rounded-xl border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#080d17] border-slate-800'}`}>
-                  <span className="text-[11px] font-gauge text-slate-400 block">PACK B</span>
-                  <div className="font-gauge text-3xl font-bold tabular-nums text-cyan-500">
+                <div className={`p-3 rounded-xl border ${isLight ? 'bg-[#eae9e3] border-black' : 'bg-[#080d17] border-white'}`}>
+                  <span className="text-[11px] font-gauge text-slate-500 block">PACK B</span>
+                  <div className="font-gauge text-3xl font-bold tabular-nums text-cyan-600">
                     {bms.packBSoc.toFixed(0)}%
                   </div>
                   <div className="text-xs font-mono-telemetry mt-1">
@@ -946,7 +969,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between text-xs font-mono-telemetry pt-2 border-t border-slate-200/70 dark:border-slate-800">
+              <div className="flex items-center justify-between text-xs font-mono-telemetry pt-2 border-t border-black/20 dark:border-slate-800">
                 <span>DTE: <strong>{vehicleTrip.estimatedRangeKm} km</strong></span>
                 <span>{bms.packVoltage.toFixed(1)} V · {bms.packCurrent.toFixed(1)} A</span>
               </div>
@@ -1141,23 +1164,23 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
               </div>
 
               <div className="grid grid-cols-3 gap-2.5 my-auto">
-                <div className={`p-3 rounded-xl border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#080d17] border-slate-800'}`}>
-                  <span className="text-[10px] font-gauge text-slate-400 block">OUTSIDE</span>
+                <div className={`p-3 rounded-xl border ${isLight ? 'bg-[#eae9e3] border-black' : 'bg-[#080d17] border-white'}`}>
+                  <span className="text-[10px] font-gauge text-slate-500 block">OUTSIDE</span>
                   <span className="font-gauge text-2xl font-bold tabular-nums">{vehicleTrip.ambientTempC}°C</span>
                 </div>
-                <div className={`p-3 rounded-xl border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#080d17] border-slate-800'}`}>
-                  <span className="text-[10px] font-gauge text-slate-400 block">MOTOR (T1)</span>
-                  <span className="font-gauge text-2xl font-bold tabular-nums text-amber-500">{motorTelemetry.motorTempC}°C</span>
+                <div className={`p-3 rounded-xl border ${isLight ? 'bg-[#eae9e3] border-black' : 'bg-[#080d17] border-white'}`}>
+                  <span className="text-[10px] font-gauge text-slate-500 block">MOTOR (T1)</span>
+                  <span className="font-gauge text-2xl font-bold tabular-nums text-amber-600">{motorTelemetry.motorTempC}°C</span>
                 </div>
-                <div className={`p-3 rounded-xl border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#080d17] border-slate-800'}`}>
-                  <span className="text-[10px] font-gauge text-slate-400 block">BATT A / B</span>
-                  <span className="font-gauge text-xl font-bold tabular-nums text-cyan-500">
+                <div className={`p-3 rounded-xl border ${isLight ? 'bg-[#eae9e3] border-black' : 'bg-[#080d17] border-white'}`}>
+                  <span className="text-[10px] font-gauge text-slate-500 block">BATT A / B</span>
+                  <span className="font-gauge text-xl font-bold tabular-nums text-cyan-600">
                     {bms.packATempC}° / {bms.packBTempC}°
                   </span>
                 </div>
               </div>
 
-              <div className="text-[11px] font-mono-telemetry text-slate-400">
+              <div className="text-[11px] font-mono-telemetry text-slate-500">
                 Inverter: {motorTelemetry.inverterTempC}°C
               </div>
             </div>
@@ -1177,10 +1200,10 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
               <div className="grid grid-cols-2 gap-3 my-auto" onClick={(e) => e.stopPropagation()}>
                 <button
                   onClick={onToggleDriveMode}
-                  className={`p-3 rounded-xl border text-left ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#080d17] border-slate-800'}`}
+                  className={`p-3 rounded-xl border text-left ${isLight ? 'bg-[#eae9e3] border-black' : 'bg-[#080d17] border-white'}`}
                 >
-                  <span className="text-[10px] font-gauge text-slate-400 block">DRIVE MODE</span>
-                  <span className="font-gauge text-lg font-bold text-sky-500 flex items-center gap-1">
+                  <span className="text-[10px] font-gauge text-slate-500 block">DRIVE MODE</span>
+                  <span className="font-gauge text-lg font-bold text-sky-600 flex items-center gap-1">
                     <Zap className="w-4 h-4" />
                     {driveMode}
                   </span>
@@ -1188,9 +1211,9 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
 
                 <button
                   onClick={toggleTheme}
-                  className={`p-3 rounded-xl border text-left ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#080d17] border-slate-800'}`}
+                  className={`p-3 rounded-xl border text-left ${isLight ? 'bg-[#eae9e3] border-black' : 'bg-[#080d17] border-white'}`}
                 >
-                  <span className="text-[10px] font-gauge text-slate-400 block">DISPLAY THEME</span>
+                  <span className="text-[10px] font-gauge text-slate-500 block">DISPLAY THEME</span>
                   <span className="font-gauge text-lg font-bold flex items-center gap-1">
                     {isLight ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4 text-cyan-400" />}
                     {isLight ? 'LIGHT' : 'DARK'}
@@ -1198,7 +1221,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                 </button>
               </div>
 
-              <div className="text-[11px] font-mono-telemetry text-slate-400">
+              <div className="text-[11px] font-mono-telemetry text-slate-500">
                 Tap dotted square for full Settings
               </div>
             </div>
@@ -1262,23 +1285,23 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
           </div>
 
           <div className="grid grid-cols-2 gap-1.5 text-center">
-            <div className={`py-1 rounded-lg border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#080d17] border-slate-800'}`}>
-              <span className="text-[9px] font-gauge text-slate-400 block">A</span>
-              <span className="font-gauge text-base font-bold tabular-nums text-emerald-500">
+            <div className={`py-1 rounded-lg border ${isLight ? 'bg-[#eae9e3] border-black' : 'bg-[#080d17] border-white'}`}>
+              <span className="text-[9px] font-gauge text-slate-500 block">A</span>
+              <span className="font-gauge text-base font-bold tabular-nums text-emerald-600">
                 {bms.packASoc.toFixed(0)}%
               </span>
             </div>
-            <div className={`py-1 rounded-lg border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#080d17] border-slate-800'}`}>
-              <span className="text-[9px] font-gauge text-slate-400 block">B</span>
-              <span className="font-gauge text-base font-bold tabular-nums text-cyan-500">
+            <div className={`py-1 rounded-lg border ${isLight ? 'bg-[#eae9e3] border-black' : 'bg-[#080d17] border-white'}`}>
+              <span className="text-[9px] font-gauge text-slate-500 block">B</span>
+              <span className="font-gauge text-base font-bold tabular-nums text-cyan-600">
                 {bms.packBSoc.toFixed(0)}%
               </span>
             </div>
           </div>
 
           {/* DTE / Range right below Battery A% / B% */}
-          <div className="flex items-center justify-between mt-1.5 pt-1 border-t border-slate-200/70 dark:border-slate-800 text-[11px] font-mono-telemetry">
-            <span className="text-slate-400">DTE / Range</span>
+          <div className="flex items-center justify-between mt-1.5 pt-1 border-t border-black/20 dark:border-white/30 text-[11px] font-mono-telemetry">
+            <span className="text-slate-500">DTE / Range</span>
             <strong className="tabular-nums">{vehicleTrip.estimatedRangeKm} km</strong>
           </div>
         </div>
@@ -1300,7 +1323,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
             <span className="text-[11px] font-gauge font-bold tracking-wider uppercase block">
               AA / CARPLAY
             </span>
-            <span className="text-[10px] font-mono-telemetry text-slate-400">
+            <span className="text-[10px] font-mono-telemetry text-slate-500">
               {projection.activeType === 'CARPLAY'
                 ? 'CarPlay Active'
                 : projection.activeType === 'ANDROID_AUTO'
@@ -1327,15 +1350,15 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
 
           {/* T1 -> Motor | Battery A & B bars */}
           <div className="grid grid-cols-2 gap-1.5 my-auto pt-1">
-            <div className={`p-1.5 rounded-lg border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#080d17] border-slate-800'}`}>
-              <span className="text-[9px] font-gauge text-slate-400 block">MOTOR</span>
-              <span className="font-mono-telemetry text-xs font-bold tabular-nums text-amber-500">
+            <div className={`p-1.5 rounded-lg border ${isLight ? 'bg-[#eae9e3] border-black' : 'bg-[#080d17] border-white'}`}>
+              <span className="text-[9px] font-gauge text-slate-500 block">MOTOR</span>
+              <span className="font-mono-telemetry text-xs font-bold tabular-nums text-amber-600">
                 {motorTelemetry.motorTempC}°C
               </span>
             </div>
-            <div className={`p-1.5 rounded-lg border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#080d17] border-slate-800'}`}>
-              <span className="text-[9px] font-gauge text-slate-400 block">BATT A/B</span>
-              <span className="font-mono-telemetry text-xs font-bold tabular-nums text-cyan-500">
+            <div className={`p-1.5 rounded-lg border ${isLight ? 'bg-[#eae9e3] border-black' : 'bg-[#080d17] border-white'}`}>
+              <span className="text-[9px] font-gauge text-slate-500 block">BATT A/B</span>
+              <span className="font-mono-telemetry text-xs font-bold tabular-nums text-cyan-600">
                 {bms.packATempC}°/{bms.packBTempC}°
               </span>
             </div>

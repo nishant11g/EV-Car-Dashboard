@@ -44,7 +44,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
   return (
     <div
       className={`relative w-full h-full flex flex-col justify-between overflow-hidden select-none font-sans transition-colors duration-300 ${
-        isLight ? 'bg-[#eef2f6] text-slate-800' : 'bg-[#070b12] text-white'
+        isLight ? 'bg-[#ecebe6] text-slate-900' : 'bg-[#070b12] text-white'
       }`}
     >
       {/* Top Floating Control Bar */}
@@ -54,8 +54,8 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
           onClick={onBack}
           className={`pointer-events-auto flex items-center gap-2 backdrop-blur-md px-4 py-2.5 rounded-2xl border transition-all shadow-md ${
             isLight
-              ? 'bg-white/95 border-slate-300 hover:border-sky-500 text-slate-800'
-              : 'bg-[#0c1322]/90 border-slate-700/80 hover:border-cyan-500/50 text-slate-200'
+              ? 'bg-[#f5f4ef]/95 border-black hover:bg-[#e8e7e0] text-slate-900'
+              : 'bg-[#0c1322]/90 border-white hover:bg-slate-800 text-slate-200'
           }`}
         >
           <ArrowLeft className={`w-4 h-4 ${isLight ? 'text-sky-600' : 'text-cyan-400'}`} />
@@ -67,18 +67,18 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
           <div
             className={`flex items-center gap-2 backdrop-blur-md px-4 py-2 rounded-2xl border shadow-md ${
               isLight
-                ? 'bg-white/95 border-slate-300 text-slate-800'
-                : 'bg-[#0c1322]/90 border-slate-700/80 text-white'
+                ? 'bg-[#f5f4ef]/95 border-black text-slate-900'
+                : 'bg-[#0c1322]/90 border-white text-white'
             }`}
           >
-            <Search className={`w-4 h-4 ${isLight ? 'text-slate-400' : 'text-slate-400'}`} />
+            <Search className={`w-4 h-4 ${isLight ? 'text-slate-500' : 'text-slate-400'}`} />
             <input
               type="text"
               placeholder="Search destination, EV charger, or POI..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className={`w-full bg-transparent text-xs focus:outline-none ${
-                isLight ? 'text-slate-900 placeholder-slate-400' : 'text-white placeholder-slate-500'
+                isLight ? 'text-slate-900 placeholder-slate-500' : 'text-white placeholder-slate-500'
               }`}
             />
           </div>
@@ -90,8 +90,8 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
             onClick={() => setIsMuted(!isMuted)}
             className={`p-2.5 backdrop-blur-md rounded-2xl border transition-colors shadow-sm ${
               isLight
-                ? 'bg-white/95 border-slate-300 text-slate-700 hover:text-slate-900'
-                : 'bg-[#0c1322]/90 border-slate-700/80 text-slate-300 hover:text-white'
+                ? 'bg-[#f5f4ef]/95 border-black text-slate-800 hover:bg-[#e8e7e0]'
+                : 'bg-[#0c1322]/90 border-white text-slate-300 hover:text-white'
             }`}
             title={isMuted ? 'Unmute voice navigation' : 'Mute voice navigation'}
           >
@@ -100,8 +100,8 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
           <div
             className={`p-2.5 backdrop-blur-md rounded-2xl border shadow-sm ${
               isLight
-                ? 'bg-white/95 border-slate-300 text-sky-600'
-                : 'bg-[#0c1322]/90 border-slate-700/80 text-cyan-400'
+                ? 'bg-[#f5f4ef]/95 border-black text-sky-600'
+                : 'bg-[#0c1322]/90 border-white text-cyan-400'
             }`}
           >
             <Compass className="w-4 h-4" />
@@ -193,8 +193,8 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
         <div
           className={`absolute bottom-6 left-6 z-20 w-80 backdrop-blur-xl p-4 rounded-3xl border shadow-xl ${
             isLight
-              ? 'bg-white/95 border-slate-200 text-slate-800'
-              : 'bg-[#0d1322]/95 border-slate-800 text-white'
+              ? 'bg-[#f5f4ef]/95 border-black text-slate-900'
+              : 'bg-[#0d1322]/95 border-white text-white'
           }`}
         >
           <div className="flex items-start gap-4">
@@ -253,8 +253,8 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
         <div
           className={`absolute bottom-6 right-6 z-20 w-84 backdrop-blur-xl p-4 rounded-3xl border shadow-xl ${
             isLight
-              ? 'bg-white/95 border-slate-200 text-slate-800'
-              : 'bg-[#0d1322]/95 border-slate-800 text-white'
+              ? 'bg-[#f5f4ef]/95 border-black text-slate-900'
+              : 'bg-[#0d1322]/95 border-white text-white'
           }`}
         >
           <div className="flex items-center justify-between mb-3">
@@ -279,23 +279,23 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                 key={idx}
                 className={`p-2.5 rounded-xl border flex items-center justify-between transition-colors ${
                   isLight
-                    ? 'bg-slate-50 hover:bg-sky-50 border-slate-200 hover:border-sky-300'
-                    : 'bg-[#080d17] hover:bg-slate-800/60 border-slate-800/80 hover:border-cyan-500/40'
+                    ? 'bg-[#eae9e3] hover:bg-[#e1e0d9] border-black'
+                    : 'bg-[#080d17] hover:bg-slate-800/60 border-white'
                 }`}
               >
                 <div>
                   <h4 className="text-xs font-semibold">{cp.name}</h4>
                   <div className="flex items-center gap-2 mt-0.5">
-                    <span className={`text-[10px] ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>{cp.dist}</span>
-                    <span className="text-[10px] text-emerald-600 font-medium">{cp.status}</span>
+                    <span className={`text-[10px] ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>{cp.dist}</span>
+                    <span className="text-[10px] text-emerald-700 font-medium">{cp.status}</span>
                   </div>
                 </div>
                 <button
                   onClick={() => setActiveDestination(cp.name)}
                   className={`text-[10px] font-gauge font-bold px-2.5 py-1 rounded-lg border transition-colors ${
                     isLight
-                      ? 'bg-white hover:bg-slate-100 text-sky-700 border-slate-300 shadow-xs'
-                      : 'bg-slate-800 hover:bg-slate-700 text-cyan-300 border-slate-700'
+                      ? 'bg-[#f5f4ef] hover:bg-[#dfded7] text-sky-700 border-black shadow-xs'
+                      : 'bg-slate-800 hover:bg-slate-700 text-cyan-300 border-white'
                   }`}
                 >
                   ADD STOP

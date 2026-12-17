@@ -5,10 +5,13 @@ import android.app.Presentation;
 import android.content.Context;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Display;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -18,21 +21,25 @@ import android.webkit.WebViewClient;
 import com.getcapacitor.Bridge;
 
 /**
- * Secondary-display Presentation for the 8.9" Digital Instrument Cluster (Display ID 1).
- * Shares the same Capacitor local origin (https://localhost) as the primary 7" IVI display
- * so Dark/Light theme and localStorage state stay synchronized across both screens.
+ * Secondary-display Presentation for the 7.9" Micro-HDMI Non-Touch Instrument Cluster (Display 1).
+ * Shares the same Capacitor local origin (https://localhost) as the primary 7.0" DSI IVI display
+ * so Dark/Light theme, Cluster Map toggle, and boot readiness stay synchronized across both screens.
  */
 public class ClusterPresentation extends Presentation {
 
     private final Bridge bridge;
+    private final Runnable onClusterReadyCallback;
+    private final Handler handler = new Handler(Looper.getMainLooper());
     private WebView clusterWebView;
+    private boolean readyNotified = false;
 
-    public ClusterPresentation(Context outerContext, Display display, Bridge bridge) {
+    public ClusterPresentation(Context outerContext, Display display, Bridge bridge, Runnable onClusterReadyCallback) {
         super(outerContext, display);
         this.bridge = bridge;
+        this.onClusterReadyCallback = onClusterReadyCallback;
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -40,6 +47,7 @@ public class ClusterPresentation extends Presentation {
         Window window = getWindow();
         if (window != null) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            window.getDecorView().setBackgroundColor(Color.BLACK);
             window.getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                     | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
@@ -51,7 +59,7 @@ public class ClusterPresentation extends Presentation {
         }
 
         clusterWebView = new WebView(getContext());
-        clusterWebView.setBackgroundColor(Color.parseColor("#03060c"));
+        clusterWebView.setBackgroundColor(Color.BLACK);
 
         WebSettings settings = clusterWebView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -61,6 +69,13 @@ public class ClusterPresentation extends Presentation {
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
 
+        clusterWebView.addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public void notifyClusterReady() {
+                signalReadyOnce();
+            }
+        }, "IshminClusterBridge");
+
         clusterWebView.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -68,6 +83,13 @@ public class ClusterPresentation extends Presentation {
                     return bridge.getLocalServer().shouldInterceptRequest(request);
                 }
                 return super.shouldInterceptRequest(view, request);
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                // Failsafe signal if JS bridge callback hasn't fired yet
+                handler.postDelayed(ClusterPresentation.this::signalReadyOnce, 900);
             }
         });
 
@@ -79,9 +101,20 @@ public class ClusterPresentation extends Presentation {
         clusterWebView.loadUrl(baseUrl + "/?mode=cluster_standalone");
     }
 
+    private void signalReadyOnce() {
+        if (readyNotified) {
+            return;
+        }
+        readyNotified = true;
+        if (onClusterReadyCallback != null) {
+            handler.post(onClusterReadyCallback);
+        }
+    }
+
     @Override
     protected void onStop() {
         super.onStop();
+        handler.removeCallbacksAndMessages(null);
         if (clusterWebView != null) {
             clusterWebView.destroy();
             clusterWebView = null;

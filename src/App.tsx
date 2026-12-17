@@ -1,13 +1,16 @@
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
- * Ishmin Motors EV Cockpit - Master Application
- * 7" IVI (25/50/25) + 8.9" Digital Instrument Cluster
- * Note: Vendor Specs, CAN Matrix & Virtual Display Specs live in Artifacts.
- * Cloud Sync & Circuit EDA are hidden from deployed vehicle UI and accessible only in Laptop/Admin mode.
+ * Ishmin Motors EV Cockpit - Version 0.3 (Concept Prototype · Raspberry Pi 4B · emteria.OS Android 16)
+ *  - Display 0 (7.0" DSI Ribbon Touch): Fullscreen IVI with zero top Dual/IVI/Cluster switcher buttons.
+ *  - Display 1 (7.9" Micro-HDMI Non-Touch): Fullscreen Digital Instrument Cluster via ClusterPresentation (?mode=cluster_standalone).
+ *  - Boot Overlay: Ishmin Fiery Run logo centered on pure black across both displays.
+ *  - USB Laptop Admin Console: Unlocks automatically when a Laptop connects over USB.
+ *  - USB Phone Android Auto: Automatically launches full-screen Android Auto when a Phone connects over USB.
  */
 
 import React, { useState, useEffect } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { telemetryService } from './services/telemetrySimulator';
 import { InstrumentCluster } from './components/cluster/InstrumentCluster';
 import { IviDashboard } from './components/ivi/IviDashboard';
@@ -20,47 +23,77 @@ import { CloudDbSyncScreen } from './components/ivi/CloudDbSyncScreen';
 import { CircuitLayoutScreen } from './components/ivi/CircuitLayoutScreen';
 import { DualDisplayCockpit } from './components/dual/DualDisplayCockpit';
 import { VehicleControlBar } from './components/common/VehicleControlBar';
-import {
-  Monitor,
-  Tv,
-  LayoutGrid,
-  ExternalLink,
-  Flame,
-  Laptop,
-  Lock,
-  Cloud,
-  FileCode,
-  X
-} from 'lucide-react';
+import { BootSplashOverlay } from './components/common/BootSplashOverlay';
+import { Flame, Laptop, Cloud, FileCode, X } from 'lucide-react';
 import { useTheme } from './context/ThemeContext';
 
 type UserIviScreen = 'dashboard' | 'navigation' | 'telemetry' | 'settings' | 'camera' | 'projection';
 type AdminToolScreen = 'none' | 'clouddb' | 'circuit';
 
+interface IshminUsbEventDetail {
+  type: 'LAPTOP_ADMIN' | 'PHONE_USB_AA';
+  connected: boolean;
+  deviceName?: string;
+  protocol?: string;
+}
+
+interface IshminDisplayEventDetail {
+  hasSecondaryDisplay: boolean;
+  clusterReady: boolean;
+}
+
+declare global {
+  interface Window {
+    IshminNativeBridge?: {
+      notifyIviReady: () => void;
+      hasSecondaryDisplay: () => boolean;
+      isClusterReady: () => boolean;
+    };
+    IshminClusterBridge?: {
+      notifyClusterReady: () => void;
+    };
+  }
+}
+
 export default function App() {
   const { theme } = useTheme();
   const isLight = theme === 'light';
+  const isNativeAndroid = Capacitor.isNativePlatform();
 
-  const [isStandaloneCluster, setIsStandaloneCluster] = useState<boolean>(() => {
+  // Standalone 7.9" Micro-HDMI Cluster mode (launched automatically on Display 1 by ClusterPresentation)
+  const [isStandaloneCluster] = useState<boolean>(() => {
     return window.location.search.includes('mode=cluster_standalone');
   });
 
-  // Laptop / Admin mode: hidden from regular deployed users; enabled via ?admin=true or Laptop Admin connect
-  const [isAdminSession, setIsAdminSession] = useState<boolean>(() => {
+  // Readiness-driven boot splash overlay (Fiery Run logo dissolves automatically once IVI + Cluster finish loading)
+  const [showBootSplash, setShowBootSplash] = useState<boolean>(true);
+  const [isSelfLoaded, setIsSelfLoaded] = useState<boolean>(false);
+  const [hasSecondaryDisplay, setHasSecondaryDisplay] = useState<boolean>(() => {
+    try {
+      return Boolean(window.IshminNativeBridge?.hasSecondaryDisplay?.());
+    } catch {
+      return false;
+    }
+  });
+  const [isClusterLoaded, setIsClusterLoaded] = useState<boolean>(() => {
+    try {
+      return Boolean(window.IshminNativeBridge?.isClusterReady?.());
+    } catch {
+      return false;
+    }
+  });
+
+  // USB Laptop Admin Console: automatically unlocked ONLY when a Laptop connects via USB (or ?admin=true)
+  const [isLaptopUsbConnected, setIsLaptopUsbConnected] = useState<boolean>(() => {
     return (
       window.location.search.includes('admin=true') ||
       window.location.search.includes('laptop=true')
     );
   });
-  const [isAdminModalOpen, setIsAdminModalOpen] = useState<boolean>(false);
-  const [adminPasscode, setAdminPasscode] = useState<string>('');
-  const [adminError, setAdminError] = useState<string>('');
+  const [laptopDeviceLabel, setLaptopDeviceLabel] = useState<string>('USB Laptop Host');
   const [adminScreen, setAdminScreen] = useState<AdminToolScreen>('none');
 
-  // Master view state: 'dual' | 'ivi' | 'cluster'
-  const [viewMode, setViewMode] = useState<'dual' | 'ivi' | 'cluster'>('dual');
-
-  // Active User IVI Screen
+  // Active IVI Screen on Display 0 (7" DSI Ribbon)
   const [iviScreen, setIviScreen] = useState<UserIviScreen>('dashboard');
 
   // Re-render on telemetry updates
@@ -75,6 +108,103 @@ export default function App() {
     };
   }, []);
 
+  // Listen for native Android USB events from MainActivity.java (USB Laptop Admin & USB Phone Android Auto)
+  useEffect(() => {
+    const handleUsbEvent = (event: Event) => {
+      const custom = event as CustomEvent<IshminUsbEventDetail>;
+      const detail = custom.detail;
+      if (!detail) return;
+
+      if (detail.type === 'LAPTOP_ADMIN') {
+        setIsLaptopUsbConnected(detail.connected);
+        if (detail.connected) {
+          setLaptopDeviceLabel(detail.deviceName || 'USB Laptop Host');
+        } else {
+          setAdminScreen('none');
+        }
+      } else if (detail.type === 'PHONE_USB_AA') {
+        if (detail.connected) {
+          telemetryService.connectUsbAndroidAuto(detail.deviceName, detail.protocol);
+          setIviScreen('projection');
+        } else {
+          telemetryService.disconnectProjection();
+          setIviScreen((prev) => (prev === 'projection' ? 'dashboard' : prev));
+        }
+      }
+    };
+
+    window.addEventListener('ishmin-usb-event', handleUsbEvent);
+    return () => window.removeEventListener('ishmin-usb-event', handleUsbEvent);
+  }, []);
+
+  // Readiness handshake for seamless Fiery Run logo handoff across Display 0 (IVI) and Display 1 (Cluster)
+  useEffect(() => {
+    let cancelled = false;
+
+    const markSelfReady = () => {
+      if (cancelled) return;
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          if (cancelled) return;
+          setIsSelfLoaded(true);
+          if (isStandaloneCluster) {
+            try {
+              window.IshminClusterBridge?.notifyClusterReady?.();
+              localStorage.setItem('ishmin_boot_cluster_ready', String(Date.now()));
+            } catch {
+              // ignore
+            }
+          } else {
+            try {
+              window.IshminNativeBridge?.notifyIviReady?.();
+              setHasSecondaryDisplay(Boolean(window.IshminNativeBridge?.hasSecondaryDisplay?.()));
+              if (window.IshminNativeBridge?.isClusterReady?.()) {
+                setIsClusterLoaded(true);
+              }
+            } catch {
+              // ignore
+            }
+          }
+        });
+      });
+    };
+
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(markSelfReady).catch(markSelfReady);
+    } else {
+      markSelfReady();
+    }
+
+    const handleDisplayEvent = (event: Event) => {
+      const detail = (event as CustomEvent<IshminDisplayEventDetail>).detail;
+      if (!detail) return;
+      setHasSecondaryDisplay(Boolean(detail.hasSecondaryDisplay));
+      if (detail.clusterReady) {
+        setIsClusterLoaded(true);
+      }
+    };
+
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === 'ishmin_boot_cluster_ready') {
+        setIsClusterLoaded(true);
+      }
+    };
+
+    window.addEventListener('ishmin-display-event', handleDisplayEvent);
+    window.addEventListener('storage', handleStorage);
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener('ishmin-display-event', handleDisplayEvent);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, [isStandaloneCluster]);
+
+  // Boot splash dissolves automatically as soon as IVI + attached Cluster finish loading
+  const isBootReady = isStandaloneCluster
+    ? isSelfLoaded
+    : isSelfLoaded && (!isNativeAndroid || !hasSecondaryDisplay || isClusterLoaded);
+
   // Auto-switch to Reverse Camera on Gear R
   useEffect(() => {
     if (telemetryService.gear === 'R') {
@@ -84,203 +214,215 @@ export default function App() {
     }
   }, [telemetryService.gear, iviScreen]);
 
-  const handlePopoutCluster = () => {
-    const popoutUrl = `${window.location.origin}${window.location.pathname}?mode=cluster_standalone`;
-    window.open(
-      popoutUrl,
-      'IshminClusterWindow',
-      'width=1280,height=520,menubar=no,toolbar=no,location=no,status=no'
-    );
+  const handleToggleDriveMode = () => {
+    const nextMode =
+      telemetryService.driveMode === 'ECO'
+        ? 'NORMAL'
+        : telemetryService.driveMode === 'NORMAL'
+        ? 'SPORT'
+        : 'ECO';
+    telemetryService.setDriveMode(nextMode);
   };
 
-  const handleAdminConnect = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (adminPasscode.trim() === 'ishmin-admin' || adminPasscode.trim() === '1234' || adminPasscode.trim() === '') {
-      setIsAdminSession(true);
-      setIsAdminModalOpen(false);
-      setAdminError('');
-      setAdminPasscode('');
-    } else {
-      setAdminError('Invalid passcode');
-    }
-  };
-
-  // Standalone Cluster Window
+  // ==================== DISPLAY 1: 7.9" NON-TOUCH MICRO-HDMI CLUSTER (PURE FULLSCREEN) ====================
   if (isStandaloneCluster) {
     return (
-      <div className="w-screen h-screen bg-black overflow-hidden flex flex-col justify-between">
-        <div className="flex-1 w-full h-full">
-          <InstrumentCluster
-            telltales={telemetryService.telltales}
+      <div className="w-screen h-screen bg-black overflow-hidden relative">
+        {showBootSplash && (
+          <BootSplashOverlay
+            isReady={isBootReady}
+            onComplete={() => setShowBootSplash(false)}
+          />
+        )}
+        <InstrumentCluster
+          telltales={telemetryService.telltales}
+          bms={telemetryService.bms}
+          motorTelemetry={telemetryService.motorTelemetry}
+          vehicleTrip={telemetryService.vehicleTrip}
+          gear={telemetryService.gear}
+          driveMode={telemetryService.driveMode}
+          isFlashing={telemetryService.getIndicatorFlash()}
+          clusterMapsEnabled={telemetryService.clusterMapsEnabled}
+        />
+      </div>
+    );
+  }
+
+  const isPhoneUsbActive =
+    telemetryService.projection.activeType === 'ANDROID_AUTO' &&
+    telemetryService.projection.connectionMode === 'USB_WIRED' &&
+    telemetryService.projection.projectionState === 'ACTIVE_STREAMING';
+
+  // Render active IVI screen (used directly full-screen on 7" DSI Ribbon on Android APK, or inside full-screen IVI subviews in web preview)
+  const renderIviScreen = () => {
+    if (telemetryService.isIviCrashed) {
+      return (
+        <div className="w-full h-full bg-black flex flex-col items-center justify-center p-8 text-center">
+          <div className="w-16 h-16 rounded-2xl bg-rose-950 border border-rose-500 flex items-center justify-center text-rose-400 mb-4 animate-bounce">
+            <Flame className="w-8 h-8" />
+          </div>
+          <h2 className="text-xl font-gauge font-bold text-white mb-4">
+            IVI SYSTEM EXCEPTION — CLUSTER ISOLATED
+          </h2>
+          <button
+            onClick={() => telemetryService.toggleIviCrash()}
+            className="bg-emerald-600 hover:bg-emerald-500 text-white font-gauge text-xs px-6 py-3 rounded-xl font-bold"
+          >
+            RESTORE IVI
+          </button>
+        </div>
+      );
+    }
+
+    switch (iviScreen) {
+      case 'navigation':
+        return (
+          <NavigationScreen
+            onBack={() => setIviScreen('dashboard')}
+            ambientTempC={telemetryService.vehicleTrip.ambientTempC}
+          />
+        );
+      case 'telemetry':
+        return (
+          <TelemetryScreen
+            bms={telemetryService.bms}
+            motorTelemetry={telemetryService.motorTelemetry}
+            vehicleTrip={telemetryService.vehicleTrip}
+            history={telemetryService.history}
+            onBack={() => setIviScreen('dashboard')}
+            onResetTrip={() => telemetryService.resetTrip()}
+          />
+        );
+      case 'settings':
+        return (
+          <SettingsScreen
+            driveMode={telemetryService.driveMode}
+            regenLevel={telemetryService.regenLevel}
+            onBack={() => setIviScreen('dashboard')}
+            onSetDriveMode={(m) => telemetryService.setDriveMode(m)}
+            onSetRegenLevel={(lvl) => telemetryService.setRegenLevel(lvl)}
+          />
+        );
+      case 'camera':
+        return <ReverseCameraScreen onClose={() => setIviScreen('dashboard')} />;
+      case 'projection':
+        return (
+          <ProjectionScreen
+            projection={telemetryService.projection}
+            onBack={() => setIviScreen('dashboard')}
+            onStartCarPlay={() => telemetryService.startCarPlay()}
+            onStartAndroidAuto={() => telemetryService.startAndroidAuto()}
+            onConnectUsbAndroidAuto={() => telemetryService.connectUsbAndroidAuto('Android Smartphone (USB)')}
+            onDisconnectProjection={() => {
+              telemetryService.disconnectProjection();
+              setIviScreen('dashboard');
+            }}
+            onSetProjectionMode={(m) => telemetryService.setProjectionMode(m)}
+            onNavigateToTelemetry={() => setIviScreen('telemetry')}
+          />
+        );
+      default:
+        return (
+          <IviDashboard
             bms={telemetryService.bms}
             motorTelemetry={telemetryService.motorTelemetry}
             vehicleTrip={telemetryService.vehicleTrip}
             gear={telemetryService.gear}
             driveMode={telemetryService.driveMode}
-            isFlashing={telemetryService.getIndicatorFlash()}
+            projection={telemetryService.projection}
             clusterMapsEnabled={telemetryService.clusterMapsEnabled}
+            systemVolume={telemetryService.systemVolume}
+            isSystemMuted={telemetryService.isSystemMuted}
+            fmStationIndex={telemetryService.fmStationIndex}
+            streamingApp={telemetryService.streamingApp}
+            trackIndex={telemetryService.trackIndex}
+            isPlayingMedia={telemetryService.isPlayingMedia}
+            onToggleClusterMaps={() => telemetryService.toggleClusterMaps()}
+            onStepVolume={(d) => telemetryService.stepSystemVolume(d)}
+            onToggleMute={() => telemetryService.toggleSystemMute()}
+            onTogglePlayMedia={() => telemetryService.togglePlayMedia()}
+            onNextMedia={() => telemetryService.nextMediaItem()}
+            onPrevMedia={() => telemetryService.prevMediaItem()}
+            onSelectFmStation={(i) => telemetryService.setFmStation(i)}
+            onSelectStreamingApp={(a) => telemetryService.setStreamingApp(a)}
+            onStartCarPlay={() => telemetryService.startCarPlay()}
+            onStartAndroidAuto={() => telemetryService.startAndroidAuto()}
+            onDisconnectProjection={() => telemetryService.disconnectProjection()}
+            onNavigateTo={(screen) => setIviScreen(screen)}
+            onToggleDriveMode={handleToggleDriveMode}
           />
-        </div>
-        <div className="bg-[#050811] px-4 py-1 flex items-center justify-between text-[11px] text-slate-500 font-mono-telemetry border-t border-slate-900">
-          <span>CLUSTER · 8.9 INCH</span>
-          <button
-            onClick={() => {
-              window.history.replaceState({}, '', window.location.pathname);
-              setIsStandaloneCluster(false);
-            }}
-            className="text-cyan-400 hover:underline"
-          >
-            Cockpit View
-          </button>
-        </div>
-      </div>
-    );
-  }
+        );
+    }
+  };
 
   return (
     <div
       className={`w-screen h-screen flex flex-col justify-between overflow-hidden select-none font-sans transition-colors duration-300 ${
-        isLight ? 'bg-[#edf2f7] text-slate-800' : 'bg-[#04060b] text-white'
+        isLight ? 'bg-[#ecebe6] text-slate-900' : 'bg-[#04060b] text-white'
       }`}
     >
-      {/* ================= OUTER WORKBENCH HEADER ================= */}
-      <header
-        className={`px-4 py-2 border-b flex items-center justify-between text-xs z-20 transition-all ${
-          isLight
-            ? 'bg-white/95 border-slate-200 text-slate-800 shadow-xs'
-            : 'bg-[#070b14] border-slate-800 text-white'
-        }`}
-      >
-        {/* Brand */}
-        <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-sky-600 to-blue-500 flex items-center justify-center font-gauge font-bold text-white shadow-sm">
-            IM
+      {/* Fiery Run Boot Overlay (v0.3 — auto-dismisses when IVI & Cluster finish loading) */}
+      {showBootSplash && (
+        <BootSplashOverlay
+          isReady={isBootReady}
+          onComplete={() => setShowBootSplash(false)}
+        />
+      )}
+
+      {/* USB LAPTOP ADMIN CONSOLE BAR — Visible ONLY when a Laptop is connected via USB */}
+      {isLaptopUsbConnected && (
+        <div className="px-3 py-1.5 bg-[#0b101b] border-b border-amber-500/50 text-white flex items-center justify-between text-xs z-40 shrink-0">
+          <div className="flex items-center gap-2">
+            <Laptop className="w-4 h-4 text-amber-400" />
+            <span className="font-gauge font-bold tracking-wider text-amber-300">
+              ADMIN CONSOLE · USB CONNECTED
+            </span>
+            <span className="text-[11px] font-mono-telemetry text-slate-400">
+              ({laptopDeviceLabel} · v0.3)
+            </span>
           </div>
-          <span className="font-gauge font-bold text-sm tracking-widest whitespace-nowrap">
-            ISHMIN MOTORS
-          </span>
-        </div>
 
-        {/* Display Switcher */}
-        <div
-          className={`flex items-center gap-1 p-1 rounded-xl border ${
-            isLight ? 'bg-slate-100 border-slate-200' : 'bg-[#03060c] border-slate-800'
-          }`}
-        >
-          <button
-            onClick={() => {
-              setAdminScreen('none');
-              setViewMode('dual');
-            }}
-            className={`px-3 py-1 rounded-lg text-xs font-gauge font-bold flex items-center gap-1.5 transition-all whitespace-nowrap ${
-              viewMode === 'dual' && adminScreen === 'none'
-                ? 'bg-sky-600 text-white shadow-xs'
-                : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <LayoutGrid className="w-3.5 h-3.5" />
-            <span>DUAL DISPLAY</span>
-          </button>
-
-          <button
-            onClick={() => {
-              setAdminScreen('none');
-              setViewMode('ivi');
-            }}
-            className={`px-3 py-1 rounded-lg text-xs font-gauge font-bold flex items-center gap-1.5 transition-all whitespace-nowrap ${
-              viewMode === 'ivi' && adminScreen === 'none'
-                ? 'bg-sky-600 text-white shadow-xs'
-                : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <Tv className="w-3.5 h-3.5" />
-            <span>IVI (7")</span>
-          </button>
-
-          <button
-            onClick={() => {
-              setAdminScreen('none');
-              setViewMode('cluster');
-            }}
-            className={`px-3 py-1 rounded-lg text-xs font-gauge font-bold flex items-center gap-1.5 transition-all whitespace-nowrap ${
-              viewMode === 'cluster' && adminScreen === 'none'
-                ? 'bg-sky-600 text-white shadow-xs'
-                : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <Monitor className="w-3.5 h-3.5" />
-            <span>CLUSTER (8.9")</span>
-          </button>
-        </div>
-
-        {/* Utility Actions & Laptop Admin Gate */}
-        <div className="flex items-center gap-2">
-          {/* Cloud Sync & Circuit EDA ONLY visible when connected as Laptop Admin */}
-          {isAdminSession ? (
-            <div className="flex items-center gap-1.5 p-1 rounded-xl border border-amber-500/40 bg-amber-500/10">
-              <button
-                onClick={() => setAdminScreen(adminScreen === 'clouddb' ? 'none' : 'clouddb')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-gauge font-bold flex items-center gap-1 ${
-                  adminScreen === 'clouddb' ? 'bg-sky-600 text-white' : 'text-amber-500 hover:bg-amber-500/10'
-                }`}
-              >
-                <Cloud className="w-3.5 h-3.5" />
-                <span>CLOUD SYNC</span>
-              </button>
-              <button
-                onClick={() => setAdminScreen(adminScreen === 'circuit' ? 'none' : 'circuit')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-gauge font-bold flex items-center gap-1 ${
-                  adminScreen === 'circuit' ? 'bg-sky-600 text-white' : 'text-amber-500 hover:bg-amber-500/10'
-                }`}
-              >
-                <FileCode className="w-3.5 h-3.5" />
-                <span>CIRCUIT EDA</span>
-              </button>
-              <button
-                onClick={() => {
-                  setIsAdminSession(false);
-                  setAdminScreen('none');
-                }}
-                className="px-2 py-1 rounded-lg text-[10px] font-gauge text-slate-400 hover:text-rose-500"
-                title="Exit Laptop Admin Mode"
-              >
-                EXIT
-              </button>
-            </div>
-          ) : (
+          <div className="flex items-center gap-1.5">
             <button
-              onClick={() => setIsAdminModalOpen(true)}
-              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl border font-gauge text-[11px] font-bold transition-colors ${
-                isLight
-                  ? 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-600'
-                  : 'bg-slate-900 hover:bg-slate-800 border-slate-800 text-slate-400'
+              onClick={() => setAdminScreen(adminScreen === 'clouddb' ? 'none' : 'clouddb')}
+              className={`px-2.5 py-1 rounded-lg text-xs font-gauge font-bold flex items-center gap-1 ${
+                adminScreen === 'clouddb'
+                  ? 'bg-sky-600 text-white'
+                  : 'bg-slate-900 border border-slate-700 text-amber-300 hover:bg-slate-800'
               }`}
-              title="Laptop / Admin Access (Cloud Sync & Circuit EDA)"
             >
-              <Laptop className="w-3.5 h-3.5" />
-              <span>ADMIN</span>
+              <Cloud className="w-3.5 h-3.5" />
+              <span>CLOUD SYNC</span>
             </button>
-          )}
-
-          {/* Pop-out Cluster */}
-          <button
-            onClick={handlePopoutCluster}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border font-gauge text-xs font-bold transition-colors ${
-              isLight
-                ? 'bg-white hover:bg-slate-100 border-slate-300 text-slate-700'
-                : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
-            }`}
-          >
-            <ExternalLink className="w-3.5 h-3.5 text-sky-500" />
-            <span>POP-OUT</span>
-          </button>
+            <button
+              onClick={() => setAdminScreen(adminScreen === 'circuit' ? 'none' : 'circuit')}
+              className={`px-2.5 py-1 rounded-lg text-xs font-gauge font-bold flex items-center gap-1 ${
+                adminScreen === 'circuit'
+                  ? 'bg-sky-600 text-white'
+                  : 'bg-slate-900 border border-slate-700 text-amber-300 hover:bg-slate-800'
+              }`}
+            >
+              <FileCode className="w-3.5 h-3.5" />
+              <span>CIRCUIT EDA</span>
+            </button>
+            <button
+              onClick={() => {
+                setIsLaptopUsbConnected(false);
+                setAdminScreen('none');
+              }}
+              className="p-1 rounded-lg text-slate-400 hover:text-rose-400"
+              title="Close Admin Console"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
-      </header>
+      )}
 
-      {/* ================= MAIN DISPLAY CANVAS ================= */}
+      {/* ================= MAIN DISPLAY CANVAS (NO TOP DUAL/IVI/CLUSTER BUTTONS) ================= */}
       <main className="flex-1 w-full relative overflow-hidden flex flex-col min-h-0">
-        {/* ADMIN / LAPTOP-ONLY WORKBENCH SCREENS (Hidden from Deployed Cockpit) */}
-        {isAdminSession && adminScreen === 'clouddb' && (
+        {/* ADMIN / LAPTOP-ONLY WORKBENCH SCREENS */}
+        {isLaptopUsbConnected && adminScreen === 'clouddb' && (
           <CloudDbSyncScreen
             config={telemetryService.cloudDbConfig}
             logs={telemetryService.cloudDbLogs}
@@ -293,248 +435,107 @@ export default function App() {
           />
         )}
 
-        {isAdminSession && adminScreen === 'circuit' && (
+        {isLaptopUsbConnected && adminScreen === 'circuit' && (
           <CircuitLayoutScreen
             onBack={() => setAdminScreen('none')}
             onNavigateToBringUpDoc={() => setAdminScreen('none')}
           />
         )}
 
-        {/* USER DEPLOYED DISPLAYS */}
-        {adminScreen === 'none' && viewMode === 'dual' && (
-          <DualDisplayCockpit
-            bms={telemetryService.bms}
-            motorTelemetry={telemetryService.motorTelemetry}
-            vehicleTrip={telemetryService.vehicleTrip}
-            gear={telemetryService.gear}
-            driveMode={telemetryService.driveMode}
-            telltales={telemetryService.telltales}
-            projection={telemetryService.projection}
-            clusterMapsEnabled={telemetryService.clusterMapsEnabled}
-            systemVolume={telemetryService.systemVolume}
-            isSystemMuted={telemetryService.isSystemMuted}
-            fmStationIndex={telemetryService.fmStationIndex}
-            streamingApp={telemetryService.streamingApp}
-            trackIndex={telemetryService.trackIndex}
-            isFlashing={telemetryService.getIndicatorFlash()}
-            isPlayingMedia={telemetryService.isPlayingMedia}
-            isIviCrashed={telemetryService.isIviCrashed}
-            onToggleClusterMaps={() => telemetryService.toggleClusterMaps()}
-            onStepVolume={(d) => telemetryService.stepSystemVolume(d)}
-            onToggleMute={() => telemetryService.toggleSystemMute()}
-            onTogglePlayMedia={() => telemetryService.togglePlayMedia()}
-            onNextMedia={() => telemetryService.nextMediaItem()}
-            onPrevMedia={() => telemetryService.prevMediaItem()}
-            onSelectFmStation={(i) => telemetryService.setFmStation(i)}
-            onSelectStreamingApp={(a) => telemetryService.setStreamingApp(a)}
-            onStartCarPlay={() => telemetryService.startCarPlay()}
-            onStartAndroidAuto={() => telemetryService.startAndroidAuto()}
-            onDisconnectProjection={() => telemetryService.disconnectProjection()}
-            onNavigateToIviScreen={(screen) => {
-              setIviScreen(screen);
-              setViewMode('ivi');
-            }}
-            onToggleDriveMode={() => {
-              const nextMode =
-                telemetryService.driveMode === 'ECO'
-                  ? 'NORMAL'
-                  : telemetryService.driveMode === 'NORMAL'
-                  ? 'SPORT'
-                  : 'ECO';
-              telemetryService.setDriveMode(nextMode);
-            }}
-            onRecoverIvi={() => telemetryService.toggleIviCrash()}
-          />
+        {/* DEPLOYED NATIVE ANDROID APK (RPi 4B 7" DSI Ribbon Touch = Pure Fullscreen IVI; 7.9" Micro-HDMI = ClusterPresentation) */}
+        {adminScreen === 'none' && isNativeAndroid && (
+          <div className="w-full h-full relative overflow-hidden">{renderIviScreen()}</div>
         )}
 
-        {adminScreen === 'none' && viewMode === 'ivi' && (
-          <div className="w-full h-full relative overflow-hidden">
-            {telemetryService.isIviCrashed ? (
-              <div className="w-full h-full bg-black flex flex-col items-center justify-center p-8 text-center">
-                <div className="w-16 h-16 rounded-2xl bg-rose-950 border border-rose-500 flex items-center justify-center text-rose-400 mb-4 animate-bounce">
-                  <Flame className="w-8 h-8" />
-                </div>
-                <h2 className="text-xl font-gauge font-bold text-white mb-4">
-                  IVI SYSTEM EXCEPTION — CLUSTER ISOLATED
-                </h2>
-                <button
-                  onClick={() => telemetryService.toggleIviCrash()}
-                  className="bg-emerald-600 hover:bg-emerald-500 text-white font-gauge text-xs px-6 py-3 rounded-xl font-bold"
-                >
-                  RESTORE IVI
-                </button>
-              </div>
-            ) : (
-              <>
-                {iviScreen === 'dashboard' && (
-                  <IviDashboard
-                    bms={telemetryService.bms}
-                    motorTelemetry={telemetryService.motorTelemetry}
-                    vehicleTrip={telemetryService.vehicleTrip}
-                    gear={telemetryService.gear}
-                    driveMode={telemetryService.driveMode}
-                    projection={telemetryService.projection}
-                    clusterMapsEnabled={telemetryService.clusterMapsEnabled}
-                    systemVolume={telemetryService.systemVolume}
-                    isSystemMuted={telemetryService.isSystemMuted}
-                    fmStationIndex={telemetryService.fmStationIndex}
-                    streamingApp={telemetryService.streamingApp}
-                    trackIndex={telemetryService.trackIndex}
-                    isPlayingMedia={telemetryService.isPlayingMedia}
-                    onToggleClusterMaps={() => telemetryService.toggleClusterMaps()}
-                    onStepVolume={(d) => telemetryService.stepSystemVolume(d)}
-                    onToggleMute={() => telemetryService.toggleSystemMute()}
-                    onTogglePlayMedia={() => telemetryService.togglePlayMedia()}
-                    onNextMedia={() => telemetryService.nextMediaItem()}
-                    onPrevMedia={() => telemetryService.prevMediaItem()}
-                    onSelectFmStation={(i) => telemetryService.setFmStation(i)}
-                    onSelectStreamingApp={(a) => telemetryService.setStreamingApp(a)}
-                    onStartCarPlay={() => telemetryService.startCarPlay()}
-                    onStartAndroidAuto={() => telemetryService.startAndroidAuto()}
-                    onDisconnectProjection={() => telemetryService.disconnectProjection()}
-                    onNavigateTo={(screen) => setIviScreen(screen)}
-                    onToggleDriveMode={() => {
-                      const nextMode =
-                        telemetryService.driveMode === 'ECO'
-                          ? 'NORMAL'
-                          : telemetryService.driveMode === 'NORMAL'
-                          ? 'SPORT'
-                          : 'ECO';
-                      telemetryService.setDriveMode(nextMode);
-                    }}
-                  />
-                )}
-                {iviScreen === 'navigation' && (
-                  <NavigationScreen
-                    onBack={() => setIviScreen('dashboard')}
-                    ambientTempC={telemetryService.vehicleTrip.ambientTempC}
-                  />
-                )}
-                {iviScreen === 'telemetry' && (
-                  <TelemetryScreen
-                    bms={telemetryService.bms}
-                    motorTelemetry={telemetryService.motorTelemetry}
-                    vehicleTrip={telemetryService.vehicleTrip}
-                    history={telemetryService.history}
-                    onBack={() => setIviScreen('dashboard')}
-                    onResetTrip={() => telemetryService.resetTrip()}
-                  />
-                )}
-                {iviScreen === 'settings' && (
-                  <SettingsScreen
-                    driveMode={telemetryService.driveMode}
-                    regenLevel={telemetryService.regenLevel}
-                    onBack={() => setIviScreen('dashboard')}
-                    onSetDriveMode={(m) => telemetryService.setDriveMode(m)}
-                    onSetRegenLevel={(lvl) => telemetryService.setRegenLevel(lvl)}
-                  />
-                )}
-                {iviScreen === 'camera' && (
-                  <ReverseCameraScreen onClose={() => setIviScreen('dashboard')} />
-                )}
-                {iviScreen === 'projection' && (
-                  <ProjectionScreen
-                    projection={telemetryService.projection}
-                    onBack={() => setIviScreen('dashboard')}
-                    onStartCarPlay={() => telemetryService.startCarPlay()}
-                    onStartAndroidAuto={() => telemetryService.startAndroidAuto()}
-                    onDisconnectProjection={() => telemetryService.disconnectProjection()}
-                    onSetProjectionMode={(m) => telemetryService.setProjectionMode(m)}
-                    onNavigateToTelemetry={() => setIviScreen('telemetry')}
-                  />
-                )}
-              </>
-            )}
-          </div>
-        )}
-
-        {adminScreen === 'none' && viewMode === 'cluster' && (
-          <div className="w-full h-full relative overflow-hidden bg-black">
-            <InstrumentCluster
-              telltales={telemetryService.telltales}
+        {/* WEB BROWSER PREVIEW (No top switcher buttons: shows 7.9" Cluster + 7.0" IVI on dashboard, or full-screen IVI subview when opened) */}
+        {adminScreen === 'none' && !isNativeAndroid && (
+          iviScreen === 'dashboard' ? (
+            <DualDisplayCockpit
               bms={telemetryService.bms}
               motorTelemetry={telemetryService.motorTelemetry}
               vehicleTrip={telemetryService.vehicleTrip}
               gear={telemetryService.gear}
               driveMode={telemetryService.driveMode}
-              isFlashing={telemetryService.getIndicatorFlash()}
+              telltales={telemetryService.telltales}
+              projection={telemetryService.projection}
               clusterMapsEnabled={telemetryService.clusterMapsEnabled}
+              systemVolume={telemetryService.systemVolume}
+              isSystemMuted={telemetryService.isSystemMuted}
+              fmStationIndex={telemetryService.fmStationIndex}
+              streamingApp={telemetryService.streamingApp}
+              trackIndex={telemetryService.trackIndex}
+              isFlashing={telemetryService.getIndicatorFlash()}
+              isPlayingMedia={telemetryService.isPlayingMedia}
+              isIviCrashed={telemetryService.isIviCrashed}
+              onToggleClusterMaps={() => telemetryService.toggleClusterMaps()}
+              onStepVolume={(d) => telemetryService.stepSystemVolume(d)}
+              onToggleMute={() => telemetryService.toggleSystemMute()}
+              onTogglePlayMedia={() => telemetryService.togglePlayMedia()}
+              onNextMedia={() => telemetryService.nextMediaItem()}
+              onPrevMedia={() => telemetryService.prevMediaItem()}
+              onSelectFmStation={(i) => telemetryService.setFmStation(i)}
+              onSelectStreamingApp={(a) => telemetryService.setStreamingApp(a)}
+              onStartCarPlay={() => telemetryService.startCarPlay()}
+              onStartAndroidAuto={() => telemetryService.startAndroidAuto()}
+              onDisconnectProjection={() => telemetryService.disconnectProjection()}
+              onNavigateToIviScreen={(screen) => setIviScreen(screen)}
+              onToggleDriveMode={handleToggleDriveMode}
+              onRecoverIvi={() => telemetryService.toggleIviCrash()}
             />
-          </div>
+          ) : (
+            <div className="w-full h-full relative overflow-hidden">{renderIviScreen()}</div>
+          )
         )}
       </main>
 
-      {/* ================= BENCH SIMULATOR CONTROL BAR ================= */}
-      <VehicleControlBar
-        speed={telemetryService.targetSpeedKmh}
-        gear={telemetryService.gear}
-        driveMode={telemetryService.driveMode}
-        telltales={telemetryService.telltales}
-        isIviCrashed={telemetryService.isIviCrashed}
-        onSpeedChange={(s) => telemetryService.setTargetSpeed(s)}
-        onGearChange={(g) => telemetryService.setGear(g)}
-        onToggleLeftIndicator={() => telemetryService.toggleLeftIndicator()}
-        onToggleRightIndicator={() => telemetryService.toggleRightIndicator()}
-        onToggleHazards={() => telemetryService.toggleHazardLights()}
-        onToggleHighBeam={() => telemetryService.toggleHighBeam()}
-        onToggleFogLamps={() => telemetryService.toggleFogLamps()}
-        onToggleSeatbelt={() => telemetryService.toggleSeatbelt()}
-        onToggleDoorAjar={() => telemetryService.toggleDoorAjar()}
-        onToggleCriticalFault={() => telemetryService.toggleCriticalFault()}
-        onToggleIviCrash={() => telemetryService.toggleIviCrash()}
-      />
-
-      {/* ================= LAPTOP / ADMIN LOGIN MODAL ================= */}
-      {isAdminModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-          onClick={() => setIsAdminModalOpen(false)}
-        >
-          <form
-            onSubmit={handleAdminConnect}
-            onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-sm rounded-2xl p-5 border shadow-2xl ${
-              isLight
-                ? 'bg-white border-slate-200 text-slate-900'
-                : 'bg-[#0e1422] border-slate-700 text-white'
-            }`}
-          >
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <Lock className="w-4 h-4 text-amber-500" />
-                <span className="font-gauge font-bold text-sm">LAPTOP / ADMIN CONNECT</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsAdminModalOpen(false)}
-                className="p-1 rounded-lg hover:bg-slate-200/40 dark:hover:bg-slate-800"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <p className="text-xs text-slate-400 mb-3">
-              Unlocks Cloud Sync & Circuit EDA engineering tools (hidden from deployed IVI/Cluster).
-            </p>
-            <input
-              type="password"
-              placeholder="Passcode (default: 1234)"
-              value={adminPasscode}
-              onChange={(e) => setAdminPasscode(e.target.value)}
-              className={`w-full px-3 py-2 rounded-xl border text-xs mb-2 focus:outline-none ${
-                isLight
-                  ? 'bg-slate-50 border-slate-300 text-slate-900'
-                  : 'bg-[#070b14] border-slate-700 text-white'
-              }`}
-            />
-            {adminError && <p className="text-xs text-rose-500 mb-2">{adminError}</p>}
-            <button
-              type="submit"
-              className="w-full py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-gauge font-bold text-xs"
-            >
-              CONNECT AS ADMIN
-            </button>
-          </form>
-        </div>
+      {/* BENCH SIMULATOR BAR — Shown ONLY in Web Prototype Preview (never on deployed Android APK) */}
+      {!isNativeAndroid && (
+        <VehicleControlBar
+          speed={telemetryService.targetSpeedKmh}
+          gear={telemetryService.gear}
+          driveMode={telemetryService.driveMode}
+          telltales={telemetryService.telltales}
+          isIviCrashed={telemetryService.isIviCrashed}
+          isLaptopUsbConnected={isLaptopUsbConnected}
+          isPhoneUsbConnected={isPhoneUsbActive}
+          onSpeedChange={(s) => telemetryService.setTargetSpeed(s)}
+          onGearChange={(g) => telemetryService.setGear(g)}
+          onToggleLeftIndicator={() => telemetryService.toggleLeftIndicator()}
+          onToggleRightIndicator={() => telemetryService.toggleRightIndicator()}
+          onToggleHazards={() => telemetryService.toggleHazardLights()}
+          onToggleHighBeam={() => telemetryService.toggleHighBeam()}
+          onToggleFogLamps={() => telemetryService.toggleFogLamps()}
+          onToggleSeatbelt={() => telemetryService.toggleSeatbelt()}
+          onToggleDoorAjar={() => telemetryService.toggleDoorAjar()}
+          onToggleCriticalFault={() => telemetryService.toggleCriticalFault()}
+          onToggleIviCrash={() => telemetryService.toggleIviCrash()}
+          onToggleLaptopUsb={() => {
+            const next = !isLaptopUsbConnected;
+            window.dispatchEvent(
+              new CustomEvent('ishmin-usb-event', {
+                detail: {
+                  type: 'LAPTOP_ADMIN',
+                  connected: next,
+                  deviceName: next ? 'USB Laptop Host (Simulated)' : '',
+                  protocol: 'USB_GADGET',
+                },
+              })
+            );
+          }}
+          onTogglePhoneUsb={() => {
+            const next = !isPhoneUsbActive;
+            window.dispatchEvent(
+              new CustomEvent('ishmin-usb-event', {
+                detail: {
+                  type: 'PHONE_USB_AA',
+                  connected: next,
+                  deviceName: next ? 'Pixel 8 Pro (USB-AOA)' : '',
+                  protocol: 'USB_AOA',
+                },
+              })
+            );
+          }}
+        />
       )}
     </div>
   );

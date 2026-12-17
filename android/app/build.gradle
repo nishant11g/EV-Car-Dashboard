@@ -7,8 +7,8 @@ android {
         applicationId "com.ishminmotors.evcockpit"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 4
+        versionName "0.3"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,10 +16,22 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+
     def ksPath = System.getenv("ISHMIN_KEYSTORE_FILE")
     def hasCustomKeystore = ksPath != null && !ksPath.isEmpty() && file(ksPath).exists()
-    if (hasCustomKeystore) {
-        signingConfigs {
+    def protoKeystore = file("prototype-debug.keystore")
+
+    signingConfigs {
+        // Deterministic prototype signing keystore using standard public Android debug defaults
+        // so every local and CI APK build upgrades in place cleanly on Raspberry Pi 4B.
+        prototype {
+            storeFile protoKeystore
+            storeType "PKCS12"
+            storePassword "android"
+            keyAlias "androiddebugkey"
+            keyPassword "android"
+        }
+        if (hasCustomKeystore) {
             release {
                 storeFile file(ksPath)
                 storePassword System.getenv("ISHMIN_KEYSTORE_PASSWORD")
@@ -28,11 +40,23 @@ android {
             }
         }
     }
+
     buildTypes {
+        debug {
+            if (protoKeystore.exists()) {
+                signingConfig signingConfigs.prototype
+            }
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-            signingConfig hasCustomKeystore ? signingConfigs.release : signingConfigs.debug
+            if (hasCustomKeystore) {
+                signingConfig signingConfigs.release
+            } else if (protoKeystore.exists()) {
+                signingConfig signingConfigs.prototype
+            } else {
+                signingConfig signingConfigs.debug
+            }
         }
     }
 }

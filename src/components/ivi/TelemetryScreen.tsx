@@ -81,14 +81,14 @@ export const TelemetryScreen: React.FC<TelemetryScreenProps> = ({
     <div
       className={`relative w-full h-full flex flex-col justify-between p-4 overflow-y-auto select-none font-sans transition-colors duration-300 ${
         isLight
-          ? 'bg-gradient-to-br from-[#f8fafc] via-[#edf2f7] to-[#e2e8f0] text-slate-800'
+          ? 'bg-[#ecebe6] text-slate-900'
           : 'bg-[#070b14] text-white'
       }`}
     >
       {/* Top Header Bar */}
       <div
         className={`flex items-center justify-between pb-3 border-b ${
-          isLight ? 'border-slate-200' : 'border-slate-800'
+          isLight ? 'border-black' : 'border-white'
         }`}
       >
         <div className="flex items-center gap-3">
@@ -96,8 +96,8 @@ export const TelemetryScreen: React.FC<TelemetryScreenProps> = ({
             onClick={onBack}
             className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-gauge font-bold transition-colors ${
               isLight
-                ? 'bg-white hover:bg-slate-100 border-slate-300 text-slate-800 shadow-xs'
-                : 'bg-[#0e1424] hover:border-cyan-500 border-slate-700 text-slate-200'
+                ? 'bg-[#f5f4ef] hover:bg-[#e5e4dd] border-black text-slate-900 shadow-xs'
+                : 'bg-[#0e1424] hover:bg-slate-800 border-white text-slate-200'
             }`}
           >
             <ArrowLeft className={`w-4 h-4 ${isLight ? 'text-sky-600' : 'text-cyan-400'}`} />
@@ -113,7 +113,7 @@ export const TelemetryScreen: React.FC<TelemetryScreenProps> = ({
             </h2>
             <span
               className={`text-[11px] font-mono-telemetry ${
-                isLight ? 'text-slate-500' : 'text-slate-400'
+                isLight ? 'text-slate-600' : 'text-slate-400'
               }`}
             >
               CAN-CDC STREAM · ISO 11898-2 COMPLIANT · 50HZ UPDATE
@@ -126,8 +126,8 @@ export const TelemetryScreen: React.FC<TelemetryScreenProps> = ({
             onClick={() => setShowResetConfirm(true)}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs transition-colors ${
               isLight
-                ? 'bg-white hover:bg-rose-50 border-slate-300 text-slate-700 hover:text-rose-600 shadow-xs'
-                : 'bg-slate-900 border-slate-700 hover:border-red-500/50 text-slate-300'
+                ? 'bg-[#f5f4ef] hover:bg-rose-50 border-black text-slate-800 hover:text-rose-600 shadow-xs'
+                : 'bg-slate-900 border-white hover:bg-slate-800 text-slate-300'
             }`}
           >
             <RotateCcw className="w-3.5 h-3.5 text-amber-500" />
@@ -144,14 +144,14 @@ export const TelemetryScreen: React.FC<TelemetryScreenProps> = ({
           <div
             className={`p-3.5 rounded-2xl border shadow-sm transition-all ${
               isLight
-                ? 'bg-white/95 border-slate-200 shadow-slate-200/50'
-                : 'bg-[#0b101c] border-slate-800 shadow-md'
+                ? 'bg-[#f5f4ef] border-black'
+                : 'bg-[#0b101c] border-white shadow-md'
             }`}
           >
             <div className="flex items-center justify-between mb-2">
               <span
                 className={`text-xs font-gauge font-bold uppercase tracking-wider ${
-                  isLight ? 'text-slate-500' : 'text-slate-400'
+                  isLight ? 'text-slate-600' : 'text-slate-400'
                 }`}
               >
                 TRACTION BATTERY PACK
@@ -162,39 +162,39 @@ export const TelemetryScreen: React.FC<TelemetryScreenProps> = ({
             <div className="grid grid-cols-2 gap-2 mt-2">
               <div
                 className={`p-2.5 rounded-xl border ${
-                  isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#070b14] border-slate-800'
+                  isLight ? 'bg-[#eae9e3] border-black' : 'bg-[#070b14] border-white'
                 }`}
               >
-                <span className="text-[10px] text-slate-400 block font-gauge">STATE OF CHARGE</span>
-                <span className="text-xl font-gauge font-bold text-emerald-500">{bms.soc.toFixed(1)}%</span>
+                <span className="text-[10px] text-slate-500 block font-gauge">STATE OF CHARGE</span>
+                <span className="text-xl font-gauge font-bold text-emerald-600">{bms.soc.toFixed(1)}%</span>
               </div>
               <div
                 className={`p-2.5 rounded-xl border ${
-                  isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#070b14] border-slate-800'
+                  isLight ? 'bg-[#eae9e3] border-black' : 'bg-[#070b14] border-white'
                 }`}
               >
-                <span className="text-[10px] text-slate-400 block font-gauge">STATE OF HEALTH</span>
+                <span className="text-[10px] text-slate-500 block font-gauge">STATE OF HEALTH</span>
                 <span className={`text-xl font-gauge font-bold ${isLight ? 'text-sky-600' : 'text-cyan-400'}`}>
                   {bms.soh.toFixed(1)}%
                 </span>
               </div>
               <div
                 className={`p-2.5 rounded-xl border ${
-                  isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#070b14] border-slate-800'
+                  isLight ? 'bg-[#eae9e3] border-black' : 'bg-[#070b14] border-white'
                 }`}
               >
-                <span className="text-[10px] text-slate-400 block font-gauge">PACK VOLTAGE</span>
+                <span className="text-[10px] text-slate-500 block font-gauge">PACK VOLTAGE</span>
                 <span className={`text-xl font-gauge font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
                   {bms.packVoltage.toFixed(1)} V
                 </span>
               </div>
               <div
                 className={`p-2.5 rounded-xl border ${
-                  isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#070b14] border-slate-800'
+                  isLight ? 'bg-[#eae9e3] border-black' : 'bg-[#070b14] border-white'
                 }`}
               >
-                <span className="text-[10px] text-slate-400 block font-gauge">PACK CURRENT</span>
-                <span className={`text-xl font-gauge font-bold ${bms.packCurrent < 0 ? 'text-sky-600' : 'text-amber-500'}`}>
+                <span className="text-[10px] text-slate-500 block font-gauge">PACK CURRENT</span>
+                <span className={`text-xl font-gauge font-bold ${bms.packCurrent < 0 ? 'text-sky-600' : 'text-amber-600'}`}>
                   {bms.packCurrent.toFixed(1)} A
                 </span>
               </div>
@@ -205,8 +205,8 @@ export const TelemetryScreen: React.FC<TelemetryScreenProps> = ({
           <div
             className={`p-3.5 rounded-2xl border shadow-sm transition-all ${
               isLight
-                ? 'bg-white/95 border-slate-200 shadow-slate-200/50'
-                : 'bg-[#0b101c] border-slate-800 shadow-md'
+                ? 'bg-[#f5f4ef] border-black'
+                : 'bg-[#0b101c] border-white shadow-md'
             }`}
           >
             <div className="flex items-center justify-between mb-2">
@@ -265,12 +265,12 @@ export const TelemetryScreen: React.FC<TelemetryScreenProps> = ({
           <div className="grid grid-cols-4 gap-2.5">
             <div
               className={`p-3 rounded-2xl border flex items-center gap-3 shadow-xs ${
-                isLight ? 'bg-white/95 border-slate-200' : 'bg-[#0b101c] border-slate-800'
+                isLight ? 'bg-[#f5f4ef] border-black' : 'bg-[#0b101c] border-white'
               }`}
             >
               <Zap className={`w-6 h-6 ${isLight ? 'text-sky-600' : 'text-cyan-400'}`} />
               <div>
-                <span className={`text-[10px] block font-gauge ${isLight ? 'text-slate-400' : 'text-slate-400'}`}>
+                <span className={`text-[10px] block font-gauge ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
                   INSTANT POWER
                 </span>
                 <span className={`text-lg font-gauge font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
@@ -280,12 +280,12 @@ export const TelemetryScreen: React.FC<TelemetryScreenProps> = ({
             </div>
             <div
               className={`p-3 rounded-2xl border flex items-center gap-3 shadow-xs ${
-                isLight ? 'bg-white/95 border-slate-200' : 'bg-[#0b101c] border-slate-800'
+                isLight ? 'bg-[#f5f4ef] border-black' : 'bg-[#0b101c] border-white'
               }`}
             >
               <Gauge className={`w-6 h-6 ${isLight ? 'text-blue-600' : 'text-blue-400'}`} />
               <div>
-                <span className={`text-[10px] block font-gauge ${isLight ? 'text-slate-400' : 'text-slate-400'}`}>
+                <span className={`text-[10px] block font-gauge ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
                   MOTOR RPM
                 </span>
                 <span className={`text-lg font-gauge font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
@@ -295,12 +295,12 @@ export const TelemetryScreen: React.FC<TelemetryScreenProps> = ({
             </div>
             <div
               className={`p-3 rounded-2xl border flex items-center gap-3 shadow-xs ${
-                isLight ? 'bg-white/95 border-slate-200' : 'bg-[#0b101c] border-slate-800'
+                isLight ? 'bg-[#f5f4ef] border-black' : 'bg-[#0b101c] border-white'
               }`}
             >
               <Activity className="w-6 h-6 text-emerald-500" />
               <div>
-                <span className={`text-[10px] block font-gauge ${isLight ? 'text-slate-400' : 'text-slate-400'}`}>
+                <span className={`text-[10px] block font-gauge ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
                   TORQUE
                 </span>
                 <span className={`text-lg font-gauge font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
@@ -310,12 +310,12 @@ export const TelemetryScreen: React.FC<TelemetryScreenProps> = ({
             </div>
             <div
               className={`p-3 rounded-2xl border flex items-center gap-3 shadow-xs ${
-                isLight ? 'bg-white/95 border-slate-200' : 'bg-[#0b101c] border-slate-800'
+                isLight ? 'bg-[#f5f4ef] border-black' : 'bg-[#0b101c] border-white'
               }`}
             >
               <Cpu className="w-6 h-6 text-purple-500" />
               <div>
-                <span className={`text-[10px] block font-gauge ${isLight ? 'text-slate-400' : 'text-slate-400'}`}>
+                <span className={`text-[10px] block font-gauge ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
                   INVERTER TEMP
                 </span>
                 <span className={`text-lg font-gauge font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
@@ -328,7 +328,7 @@ export const TelemetryScreen: React.FC<TelemetryScreenProps> = ({
           {/* Interactive Live Chart Panel */}
           <div
             className={`p-4 rounded-2xl border flex-1 flex flex-col justify-between shadow-sm ${
-              isLight ? 'bg-white/95 border-slate-200' : 'bg-[#0b101c] border-slate-800'
+              isLight ? 'bg-[#f5f4ef] border-black' : 'bg-[#0b101c] border-white'
             }`}
           >
             <div className="flex items-center justify-between mb-2">
@@ -391,7 +391,7 @@ export const TelemetryScreen: React.FC<TelemetryScreenProps> = ({
             {/* SVG Chart Rendering */}
             <div
               className={`relative w-full h-44 rounded-xl border overflow-hidden flex items-center justify-center ${
-                isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#050811] border-slate-800/80'
+                isLight ? 'bg-[#eae9e3] border-black' : 'bg-[#050811] border-white'
               }`}
             >
               <svg viewBox={`0 0 ${chartWidth} ${chartHeight}`} className="w-full h-full">
@@ -501,7 +501,7 @@ export const TelemetryScreen: React.FC<TelemetryScreenProps> = ({
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
           <div
             className={`max-w-sm w-full p-5 rounded-2xl border shadow-2xl ${
-              isLight ? 'bg-white border-slate-200 text-slate-800' : 'bg-[#0e1424] border-slate-700 text-white'
+              isLight ? 'bg-[#f5f4ef] border-black text-slate-900' : 'bg-[#0e1424] border-white text-white'
             }`}
           >
             <h3 className="text-sm font-gauge font-bold mb-2">CONFIRM TRIP METER RESET</h3>

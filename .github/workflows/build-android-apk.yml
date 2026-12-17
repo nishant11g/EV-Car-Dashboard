@@ -33,6 +33,11 @@ jobs:
           npm run build
           npx cap sync android
 
+      - name: Verify bundled emteria.OS boot animation & deterministic signing keystore
+        run: |
+          test -f android/app/src/main/assets/boot/bootanimation.zip
+          test -f android/app/prototype-debug.keystore
+
       - name: Build signed Release & Debug APKs
         working-directory: android
         env:
@@ -53,12 +58,12 @@ jobs:
       - name: Prepare APK artifacts
         run: |
           mkdir -p apk-output
-          cp android/app/build/outputs/apk/release/*.apk apk-output/Ishmin-EV-Cockpit-release.apk
-          cp android/app/build/outputs/apk/debug/*.apk apk-output/Ishmin-EV-Cockpit-debug.apk
+          cp android/app/build/outputs/apk/release/*.apk apk-output/Ishmin-EV-Cockpit-v0.3-release.apk
+          cp android/app/build/outputs/apk/debug/*.apk apk-output/Ishmin-EV-Cockpit-v0.3-debug.apk
 
       - name: Upload Ishmin EV Cockpit APKs
         uses: actions/upload-artifact@v6
         with:
-          name: Ishmin-EV-Cockpit-APK
+          name: Ishmin-EV-Cockpit-v0.3-APK
           path: apk-output/*.apk
           retention-days: 30

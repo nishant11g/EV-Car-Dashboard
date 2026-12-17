@@ -93,25 +93,32 @@ export const DualDisplayCockpit: React.FC<DualDisplayCockpitProps> = ({
   return (
     <div
       className={`w-full flex-1 flex flex-col p-2.5 gap-2.5 overflow-y-auto select-none font-sans transition-colors duration-300 ${
-        isLight ? 'bg-[#edf2f7]' : 'bg-[#04060b]'
+        isLight ? 'bg-[#e6e5df]' : 'bg-[#04060b]'
       }`}
     >
       {/* Screen 1: 8.9-Inch Digital Instrument Cluster */}
       <div
         className={`flex flex-col rounded-2xl overflow-hidden border shadow-xl relative ${
-          isLight ? 'border-slate-300 bg-slate-900' : 'border-slate-800 bg-black'
+          isLight ? 'border-black bg-slate-900' : 'border-white bg-black'
         }`}
       >
         <div
           className={`px-4 py-1 flex items-center justify-between text-[10px] font-gauge border-b ${
             isLight
               ? 'bg-slate-800 text-slate-300 border-slate-700'
-              : 'bg-[#080d17] text-slate-400 border-slate-800'
+              : 'bg-[#080d17] text-slate-400 border-white/40'
           }`}
         >
-          <strong className="text-white tracking-wider">CLUSTER · 8.9 INCH</strong>
+          <div className="flex items-center gap-1.5">
+            <img
+              src="/assets/branding/app-mark-transparent.png"
+              alt="Ishmin Motors"
+              className="w-3.5 h-3.5 object-contain select-none"
+            />
+            <strong className="text-white tracking-wider">CLUSTER · 7.9&quot; NON-TOUCH (MICRO-HDMI)</strong>
+          </div>
           <span className="font-mono-telemetry text-cyan-400">
-            {clusterMapsEnabled ? 'MAPS ACTIVE' : 'STANDARD'}
+            {clusterMapsEnabled ? 'MAPS ACTIVE' : 'STANDARD'} · v0.3
           </span>
         </div>
 
@@ -132,20 +139,27 @@ export const DualDisplayCockpit: React.FC<DualDisplayCockpitProps> = ({
       {/* Screen 2: 7-Inch Primary IVI Screen (25% | 50% | 25%) */}
       <div
         className={`flex flex-col rounded-2xl overflow-hidden border shadow-xl relative ${
-          isLight ? 'border-slate-300 bg-white' : 'border-slate-800 bg-black'
+          isLight ? 'border-black bg-[#ecebe6]' : 'border-white bg-black'
         }`}
       >
         <div
           className={`px-4 py-1 flex items-center justify-between text-[10px] font-gauge border-b ${
             isLight
-              ? 'bg-white text-slate-700 border-slate-200'
-              : 'bg-[#080d17] text-slate-400 border-slate-800'
+              ? 'bg-[#f2f1ec] text-slate-800 border-black'
+              : 'bg-[#080d17] text-slate-400 border-white'
           }`}
         >
-          <strong className={isLight ? 'text-slate-900' : 'text-white'}>
-            IVI · 7 INCH
-          </strong>
-          <span className="font-mono-telemetry text-sky-500">25% | 50% | 25%</span>
+          <div className="flex items-center gap-1.5">
+            <img
+              src="/assets/branding/app-mark-transparent.png"
+              alt="Ishmin Motors"
+              className="w-3.5 h-3.5 object-contain select-none"
+            />
+            <strong className={isLight ? 'text-slate-900' : 'text-white'}>
+              IVI · 7.0&quot; TOUCH (DSI RIBBON)
+            </strong>
+          </div>
+          <span className="font-mono-telemetry text-sky-600">25% | 50% | 25% · emteria.OS</span>
         </div>
 
         <div className="w-full h-[420px] relative">

@@ -2,7 +2,7 @@
 
 @layer base {
   body {
-    background-color: #f1f5f9;
+    background-color: #ecebe6;
     color: #0f172a;
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
     user-select: none;
@@ -47,17 +47,17 @@
   filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.55));
 }
 
-/* Modern Silver-Ice cockpit card styling */
+/* Pale off-white cockpit card styling with crisp black boundary line */
 .light-cockpit-card {
-  background: rgba(255, 255, 255, 0.95);
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05), 0 2px 6px -1px rgba(15, 23, 42, 0.03);
+  background: #f5f4ef;
+  border: 1px solid #000000;
+  box-shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.06);
   backdrop-filter: blur(12px);
 }
 
 .dark-cockpit-card {
   background: #0d121c;
-  border: 1px solid rgba(30, 41, 59, 0.8);
+  border: 1px solid #ffffff;
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
 }
 
