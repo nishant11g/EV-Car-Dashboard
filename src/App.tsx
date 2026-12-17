@@ -48,6 +48,10 @@ declare global {
       notifyIviReady: () => void;
       hasSecondaryDisplay: () => boolean;
       isClusterReady: () => boolean;
+      scanUsbNow?: () => void;
+      hasExternalAaReceiver?: () => boolean;
+      getExternalAaReceiverName?: () => string;
+      launchExternalAndroidAuto?: () => boolean;
     };
     IshminClusterBridge?: {
       notifyClusterReady: () => void;
@@ -125,7 +129,6 @@ export default function App() {
       } else if (detail.type === 'PHONE_USB_AA') {
         if (detail.connected) {
           telemetryService.connectUsbAndroidAuto(detail.deviceName, detail.protocol);
-          setIviScreen('projection');
         } else {
           telemetryService.disconnectProjection();
           setIviScreen((prev) => (prev === 'projection' ? 'dashboard' : prev));

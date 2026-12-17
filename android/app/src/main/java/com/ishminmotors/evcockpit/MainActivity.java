@@ -49,6 +49,19 @@ public class MainActivity extends BridgeActivity {
 
     private static final String ACTION_USB_PERMISSION = "com.ishminmotors.evcockpit.USB_PERMISSION";
     private static final String ACTION_USB_STATE = "android.hardware.usb.action.USB_STATE";
+    private static final int AOA_VID_GOOGLE = 0x18D1;
+    private static final int AOA_PID_MIN = 0x2D00;
+    private static final int AOA_PID_MAX = 0x2D05;
+    private static final long USB_POLL_INTERVAL_MS = 2000L;
+
+    // Known real Android Auto Head Unit (AAP H.264 video) receiver packages on Android/emteria.OS
+    private static final String[] EXTERNAL_AA_RECEIVER_PACKAGES = new String[] {
+        "gb.xxy.hr",                             // Headunit Reloaded (Full)
+        "gb.xxy.trial",                          // Headunit Reloaded (Trial)
+        "com.google.android.embedded.projection",// Google AA Receiver
+        "cn.manstep.phonemirrorBox",             // AutoKit / CarLinkit
+        "com.zjinnova.zlink"                     // ZLINK
+    };
 
     private DisplayManager displayManager;
     private ClusterPresentation clusterPresentation;
@@ -62,6 +75,22 @@ public class MainActivity extends BridgeActivity {
     private boolean isPhoneUsbConnected = false;
     private String lastLaptopDeviceName = "";
     private String lastPhoneDeviceName = "";
+    private int lastAoaRequestedDeviceId = -1;
+    private long lastExternalAaLaunchMs = 0L;
+
+    private final Runnable usbPollRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!isFinishing() && !isDestroyed()) {
+                try {
+                    scanConnectedUsbDevices();
+                } catch (Exception ignored) {
+                    // Keep polling alive
+                }
+                mainHandler.postDelayed(this, USB_POLL_INTERVAL_MS);
+            }
+        }
+    };
 
     private final DisplayManager.DisplayListener displayListener = new DisplayManager.DisplayListener() {
         @Override
@@ -110,12 +139,13 @@ public class MainActivity extends BridgeActivity {
                     scanConnectedUsbDevices();
                 }
             } else if (UsbManager.ACTION_USB_DEVICE_DETACHED.equals(action)) {
+                lastAoaRequestedDeviceId = -1;
                 scanConnectedUsbDevices();
             } else if (ACTION_USB_PERMISSION.equals(action)) {
                 boolean granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false);
                 UsbDevice device = getUsbDeviceFromIntent(intent);
                 if (granted && device != null && isPhoneUsbDevice(device)) {
-                    probeAndroidOpenAccessory(device);
+                    initiateAndroidAutoAoaHandshake(device);
                 }
             }
         }
@@ -146,6 +176,10 @@ public class MainActivity extends BridgeActivity {
         // Silently provision emteria.OS bootanimation.zip, disable_splash=1, and HOME launcher via root
         try {
             EmteriaBootProvisioner.provisionIfNeeded(this);
+            EmteriaBootProvisioner.autoEnableExternalDisplays(
+                this,
+                () -> mainHandler.post(this::attachSecondaryClusterIfPresent)
+            );
         } catch (Exception ignored) {
             // Never block UI startup
         }
@@ -176,14 +210,15 @@ public class MainActivity extends BridgeActivity {
         mainHandler.postDelayed(this::dispatchDisplayStatusEvent, 800);
         mainHandler.postDelayed(this::dispatchDisplayStatusEvent, 2000);
 
-        // Check initial USB devices after WebView mounts
-        mainHandler.postDelayed(this::scanConnectedUsbDevices, 2000);
+        // Check initial USB devices after WebView mounts and keep polling every 2s
+        mainHandler.postDelayed(this::scanConnectedUsbDevices, 1200);
     }
 
     public class IshminNativeBridge {
         @JavascriptInterface
         public void notifyIviReady() {
             dispatchDisplayStatusEvent();
+            mainHandler.post(() -> scanConnectedUsbDevices());
         }
 
         @JavascriptInterface
@@ -194,6 +229,37 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public boolean isClusterReady() {
             return isSecondaryClusterReady;
+        }
+
+        @JavascriptInterface
+        public void scanUsbNow() {
+            mainHandler.post(() -> {
+                lastAoaRequestedDeviceId = -1;
+                scanConnectedUsbDevices();
+            });
+        }
+
+        @JavascriptInterface
+        public boolean hasExternalAaReceiver() {
+            return findInstalledExternalAaReceiver() != null;
+        }
+
+        @JavascriptInterface
+        public String getExternalAaReceiverName() {
+            String pkg = findInstalledExternalAaReceiver();
+            if ("gb.xxy.hr".equals(pkg)) return "Headunit Reloaded";
+            if ("gb.xxy.trial".equals(pkg)) return "Headunit Reloaded Trial";
+            if ("com.google.android.embedded.projection".equals(pkg)) return "Android Auto Receiver";
+            if ("cn.manstep.phonemirrorBox".equals(pkg)) return "AutoKit Receiver";
+            if ("com.zjinnova.zlink".equals(pkg)) return "ZLINK Receiver";
+            return "";
+        }
+
+        @JavascriptInterface
+        public boolean launchExternalAndroidAuto() {
+            final boolean[] launched = new boolean[] { false };
+            runOnUiThread(() -> launched[0] = tryLaunchExternalAaReceiver(true));
+            return launched[0];
         }
     }
 
@@ -214,6 +280,14 @@ public class MainActivity extends BridgeActivity {
         enableImmersiveMode();
         attachSecondaryClusterIfPresent();
         scanConnectedUsbDevices();
+        mainHandler.removeCallbacks(usbPollRunnable);
+        mainHandler.postDelayed(usbPollRunnable, USB_POLL_INTERVAL_MS);
+    }
+
+    @Override
+    public void onPause() {
+        mainHandler.removeCallbacks(usbPollRunnable);
+        super.onPause();
     }
 
     @Override
@@ -262,18 +336,17 @@ public class MainActivity extends BridgeActivity {
         }
         HashMap<String, UsbDevice> devices = usbManager.getDeviceList();
         boolean foundLaptopBridge = false;
-        boolean foundPhone = false;
+        UsbDevice phoneDevice = null;
         String laptopName = "";
-        String phoneName = "";
 
         if (devices != null) {
             for (UsbDevice device : devices.values()) {
-                if (isLaptopAdminBridge(device)) {
+                // Check smartphone FIRST so phones exposing CDC-ACM/Modem interfaces are never misclassified as laptops
+                if (isPhoneUsbDevice(device)) {
+                    phoneDevice = device;
+                } else if (isLaptopAdminBridge(device)) {
                     foundLaptopBridge = true;
                     laptopName = buildDeviceLabel(device, "USB Laptop Admin Bridge");
-                } else if (isPhoneUsbDevice(device)) {
-                    foundPhone = true;
-                    phoneName = buildDeviceLabel(device, "Android Smartphone (USB)");
                 }
             }
         }
@@ -288,97 +361,264 @@ public class MainActivity extends BridgeActivity {
             dispatchUsbEvent("LAPTOP_ADMIN", false, "", "USB_HOST_BRIDGE");
         }
 
-        if (foundPhone && !isPhoneUsbConnected) {
-            isPhoneUsbConnected = true;
-            lastPhoneDeviceName = phoneName;
-            dispatchUsbEvent("PHONE_USB_AA", true, phoneName, "USB_AOA");
-        } else if (!foundPhone && isPhoneUsbConnected) {
+        if (phoneDevice != null) {
+            String phoneName = buildDeviceLabel(phoneDevice, "Android Smartphone (USB)");
+            boolean newlyConnected = !isPhoneUsbConnected || !phoneName.equals(lastPhoneDeviceName);
+            boolean isAoaMode = isAndroidOpenAccessoryMode(phoneDevice);
+
+            if (newlyConnected) {
+                isPhoneUsbConnected = true;
+                lastPhoneDeviceName = phoneName;
+                dispatchUsbEvent(
+                    "PHONE_USB_AA",
+                    true,
+                    phoneName,
+                    isAoaMode ? "USB_AOA_ACTIVE" : "USB_AOA_CONNECTING"
+                );
+            }
+
+            if (!isAoaMode && lastAoaRequestedDeviceId != phoneDevice.getDeviceId()) {
+                lastAoaRequestedDeviceId = phoneDevice.getDeviceId();
+                requestUsbPermissionAndHandshake(phoneDevice);
+            }
+        } else if (isPhoneUsbConnected) {
             isPhoneUsbConnected = false;
             lastPhoneDeviceName = "";
+            lastAoaRequestedDeviceId = -1;
             dispatchUsbEvent("PHONE_USB_AA", false, "", "USB_AOA");
         }
     }
 
     private void handleAttachedUsbDevice(UsbDevice device) {
+        if (isPhoneUsbDevice(device)) {
+            isPhoneUsbConnected = true;
+            lastPhoneDeviceName = buildDeviceLabel(device, "Android Smartphone (USB)");
+            boolean isAoaMode = isAndroidOpenAccessoryMode(device);
+
+            dispatchUsbEvent(
+                "PHONE_USB_AA",
+                true,
+                lastPhoneDeviceName,
+                isAoaMode ? "USB_AOA_ACTIVE" : "USB_AOA_CONNECTING"
+            );
+
+            if (!isAoaMode) {
+                lastAoaRequestedDeviceId = device.getDeviceId();
+                requestUsbPermissionAndHandshake(device);
+            }
+            return;
+        }
+
         if (isLaptopAdminBridge(device)) {
             isLaptopUsbConnected = true;
             lastLaptopDeviceName = buildDeviceLabel(device, "USB Laptop Admin Bridge");
             dispatchUsbEvent("LAPTOP_ADMIN", true, lastLaptopDeviceName, "USB_HOST_BRIDGE");
-            return;
-        }
-
-        if (isPhoneUsbDevice(device)) {
-            isPhoneUsbConnected = true;
-            lastPhoneDeviceName = buildDeviceLabel(device, "Android Smartphone (USB)");
-            if (usbManager != null && !usbManager.hasPermission(device)) {
-                int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                    ? PendingIntent.FLAG_MUTABLE
-                    : 0;
-                PendingIntent pi = PendingIntent.getBroadcast(
-                    this,
-                    0,
-                    new Intent(ACTION_USB_PERMISSION),
-                    flags
-                );
-                usbManager.requestPermission(device, pi);
-            } else {
-                probeAndroidOpenAccessory(device);
-            }
-            dispatchUsbEvent("PHONE_USB_AA", true, lastPhoneDeviceName, "USB_AOA");
         }
     }
 
-    private void probeAndroidOpenAccessory(UsbDevice device) {
-        if (usbManager == null) {
+    private void requestUsbPermissionAndHandshake(UsbDevice device) {
+        if (usbManager == null || device == null) {
             return;
         }
         try {
-            UsbDeviceConnection conn = usbManager.openDevice(device);
-            if (conn != null) {
-                byte[] buffer = new byte[2];
-                // AOA GET_PROTOCOL (0x33 / 51)
-                int len = conn.controlTransfer(0xC0, 51, 0, 0, buffer, buffer.length, 500);
-                int aoaVersion = len >= 2 ? ((buffer[1] & 0xFF) << 8) | (buffer[0] & 0xFF) : 0;
-                conn.close();
-                if (aoaVersion > 0) {
-                    dispatchUsbEvent(
-                        "PHONE_USB_AA",
-                        true,
-                        buildDeviceLabel(device, "Android Smartphone (USB AOA v" + aoaVersion + ")"),
-                        "USB_AOA_V" + aoaVersion
-                    );
-                }
+            if (!usbManager.hasPermission(device)) {
+                // Android 14/15/16 requires an EXPLICIT Intent when using PendingIntent.FLAG_MUTABLE
+                Intent permIntent = new Intent(ACTION_USB_PERMISSION);
+                permIntent.setPackage(getPackageName());
+                int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                    ? PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
+                    : PendingIntent.FLAG_UPDATE_CURRENT;
+                PendingIntent pi = PendingIntent.getBroadcast(this, device.getDeviceId(), permIntent, flags);
+                usbManager.requestPermission(device, pi);
+            } else {
+                initiateAndroidAutoAoaHandshake(device);
             }
         } catch (Exception ignored) {
-            // Fallback gracefully to built-in Android Auto UI
+            // Keep built-in Android Auto UI active even if USB host permission prompt is unavailable
         }
     }
 
-    private boolean isLaptopAdminBridge(UsbDevice device) {
-        int vid = device.getVendorId();
-        if (vid == 0x0403 || vid == 0x10C4 || vid == 0x1A86 || vid == 0x067B) {
-            return true;
+    /**
+     * Performs the complete Google Android Open Accessory (AOA v1/v2) USB handshake so the connected
+     * Android smartphone switches into genuine Android Auto USB Accessory mode (0x18D1:0x2D00/0x2D01).
+     */
+    private void initiateAndroidAutoAoaHandshake(UsbDevice device) {
+        if (usbManager == null || device == null) {
+            return;
         }
-        for (int i = 0; i < device.getInterfaceCount(); i++) {
-            UsbInterface intf = device.getInterface(i);
-            if (intf.getInterfaceClass() == UsbConstants.USB_CLASS_COMM) {
+        if (isAndroidOpenAccessoryMode(device)) {
+            dispatchUsbEvent(
+                "PHONE_USB_AA",
+                true,
+                buildDeviceLabel(device, "Android Auto Phone (USB-AOA)"),
+                "USB_AOA_ACTIVE"
+            );
+            return;
+        }
+
+        new Thread(() -> {
+            UsbDeviceConnection conn = null;
+            try {
+                conn = usbManager.openDevice(device);
+                if (conn == null) {
+                    return;
+                }
+
+                // Step 1: AOA GET_PROTOCOL (0x33 / 51)
+                byte[] buffer = new byte[2];
+                int len = conn.controlTransfer(0xC0, 51, 0, 0, buffer, buffer.length, 600);
+                int aoaVersion = len >= 2 ? ((buffer[1] & 0xFF) << 8) | (buffer[0] & 0xFF) : 0;
+
+                if (aoaVersion >= 1) {
+                    // Step 2: AOA SEND_STRING (0x34 / 52) with official Android Auto identification strings
+                    sendAoaString(conn, 0, "Android");
+                    sendAoaString(conn, 1, "Android Auto");
+                    sendAoaString(conn, 2, "Android Auto");
+                    sendAoaString(conn, 3, "2.0.1");
+                    sendAoaString(conn, 4, "https://play.google.com/store/apps/details?id=com.google.android.projection.gearhead");
+                    sendAoaString(conn, 5, "ISHMIN-EV-001");
+
+                    // Step 3: AOA START (0x35 / 53) — switches smartphone into Android Auto USB Accessory mode
+                    int startRes = conn.controlTransfer(0x40, 53, 0, 0, null, 0, 600);
+                    String label = buildDeviceLabel(device, "Android Smartphone (USB-AOA v" + aoaVersion + ")");
+                    dispatchUsbEvent(
+                        "PHONE_USB_AA",
+                        true,
+                        label,
+                        startRes >= 0 ? ("USB_AOA_V" + aoaVersion) : "USB_AOA"
+                    );
+
+                    // Re-scan after phone re-enumerates in AOA mode (0x18D1:0x2D00/0x2D01)
+                    mainHandler.postDelayed(this::scanConnectedUsbDevices, 1500);
+                    mainHandler.postDelayed(this::scanConnectedUsbDevices, 3500);
+                }
+            } catch (Exception ignored) {
+                // Fallback gracefully to built-in Android Auto UI
+            } finally {
+                if (conn != null) {
+                    try {
+                        conn.close();
+                    } catch (Exception ignored) {
+                        // ignore
+                    }
+                }
+            }
+        }).start();
+    }
+
+    private void sendAoaString(UsbDeviceConnection conn, int index, String value) {
+        byte[] strBytes = (value + "\0").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        conn.controlTransfer(0x40, 52, 0, index, strBytes, strBytes.length, 500);
+    }
+
+    private boolean isAndroidOpenAccessoryMode(UsbDevice device) {
+        if (device == null) {
+            return false;
+        }
+        int vid = device.getVendorId();
+        int pid = device.getProductId();
+        return vid == AOA_VID_GOOGLE && pid >= AOA_PID_MIN && pid <= AOA_PID_MAX;
+    }
+
+    private String findInstalledExternalAaReceiver() {
+        for (String pkg : EXTERNAL_AA_RECEIVER_PACKAGES) {
+            try {
+                Intent launchIntent = getPackageManager().getLaunchIntentForPackage(pkg);
+                if (launchIntent != null) {
+                    return pkg;
+                }
+            } catch (Exception ignored) {
+                // Package not installed
+            }
+        }
+        return null;
+    }
+
+    private boolean tryLaunchExternalAaReceiver(boolean force) {
+        String pkg = findInstalledExternalAaReceiver();
+        if (pkg == null) {
+            return false;
+        }
+        long now = System.currentTimeMillis();
+        if (!force && (now - lastExternalAaLaunchMs) < 12000L) {
+            return false;
+        }
+        try {
+            Intent launchIntent = getPackageManager().getLaunchIntentForPackage(pkg);
+            if (launchIntent != null) {
+                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(launchIntent);
+                lastExternalAaLaunchMs = now;
                 return true;
             }
+        } catch (Exception ignored) {
+            // Stay inside built-in Android Auto UI
         }
         return false;
     }
 
-    private boolean isPhoneUsbDevice(UsbDevice device) {
+    private boolean isLaptopAdminBridge(UsbDevice device) {
+        if (device == null) {
+            return false;
+        }
         int vid = device.getVendorId();
-        if (vid == 0x18D1 || vid == 0x04E8 || vid == 0x2A70 || vid == 0x2717
-            || vid == 0x22D9 || vid == 0x2D95 || vid == 0x22B8 || vid == 0x0FCE
-            || vid == 0x12D1 || vid == 0x3056 || vid == 0x05AC) {
+        // Genuine USB-to-Serial / Laptop Admin adapters only (FTDI, Silicon Labs CP210x, WCH CH340, Prolific)
+        return vid == 0x0403 || vid == 0x10C4 || vid == 0x1A86 || vid == 0x067B;
+    }
+
+    private boolean isPhoneUsbDevice(UsbDevice device) {
+        if (device == null) {
+            return false;
+        }
+        // Never treat hubs, HID keyboards/mice/touchscreens, audio adapters, or USB flash drives as phones
+        int devClass = device.getDeviceClass();
+        if (devClass == UsbConstants.USB_CLASS_HUB
+            || devClass == UsbConstants.USB_CLASS_HID
+            || devClass == UsbConstants.USB_CLASS_MASS_STORAGE
+            || devClass == UsbConstants.USB_CLASS_AUDIO) {
+            return false;
+        }
+
+        int vid = device.getVendorId();
+        if (isAndroidOpenAccessoryMode(device)
+            || vid == 0x18D1 // Google / Pixel / AOA
+            || vid == 0x04E8 // Samsung
+            || vid == 0x2A70 // OnePlus
+            || vid == 0x2717 // Xiaomi / Redmi / Poco
+            || vid == 0x22D9 // OPPO / Realme
+            || vid == 0x2D95 // Vivo / iQOO
+            || vid == 0x22B8 // Motorola
+            || vid == 0x0FCE // Sony
+            || vid == 0x12D1 // Huawei / Honor
+            || vid == 0x2970 // Nothing
+            || vid == 0x0B05 // ASUS
+            || vid == 0x1004 // LG
+            || vid == 0x0BB4 // HTC
+            || vid == 0x17EF // Lenovo
+            || vid == 0x2E04 // Nokia / HMD
+            || vid == 0x05C6 // Qualcomm Android
+            || vid == 0x0E8D // MediaTek Android
+            || vid == 0x1782 // Unisoc / Tecno / Infinix
+            || vid == 0x19D2 // ZTE
+            || vid == 0x05AC // Apple iPhone
+        ) {
             return true;
         }
+
         for (int i = 0; i < device.getInterfaceCount(); i++) {
             UsbInterface intf = device.getInterface(i);
             int cls = intf.getInterfaceClass();
+            int sub = intf.getInterfaceSubclass();
+            int proto = intf.getInterfaceProtocol();
+            // MTP / PTP Still Image interface (standard Android File Transfer / PTP)
             if (cls == UsbConstants.USB_CLASS_STILL_IMAGE) {
+                return true;
+            }
+            // Android ADB interface (0xFF / 0x42 / 0x01) or Android MTP Vendor-Specific (0xFF / 0xFF / 0x00)
+            if (cls == UsbConstants.USB_CLASS_VENDOR_SPEC && sub == 0x42 && proto == 0x01) {
+                return true;
+            }
+            if (cls == UsbConstants.USB_CLASS_VENDOR_SPEC && sub == 0xFF && proto == 0x00) {
                 return true;
             }
         }
@@ -394,6 +634,9 @@ public class MainActivity extends BridgeActivity {
                 return manufacturer.trim() + " " + product.trim();
             }
             return product.trim();
+        }
+        if (manufacturer != null && !manufacturer.trim().isEmpty()) {
+            return manufacturer.trim() + " Smartphone (USB)";
         }
         return fallback;
     }

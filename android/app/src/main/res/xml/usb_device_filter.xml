@@ -6,28 +6,49 @@
     <usb-device vendor-id="1256" />
     <!-- OnePlus -->
     <usb-device vendor-id="10765" />
-    <!-- Xiaomi -->
+    <!-- Xiaomi / Redmi / Poco -->
     <usb-device vendor-id="10007" />
     <!-- OPPO / Realme -->
     <usb-device vendor-id="8921" />
-    <!-- Vivo -->
+    <!-- Vivo / iQOO -->
     <usb-device vendor-id="11705" />
     <!-- Motorola -->
     <usb-device vendor-id="8888" />
     <!-- Sony -->
     <usb-device vendor-id="4046" />
-    <!-- Huawei -->
+    <!-- Huawei / Honor -->
     <usb-device vendor-id="4817" />
     <!-- Nothing -->
-    <usb-device vendor-id="12374" />
+    <usb-device vendor-id="10608" />
+    <!-- ASUS -->
+    <usb-device vendor-id="2821" />
+    <!-- LG -->
+    <usb-device vendor-id="4100" />
+    <!-- HTC -->
+    <usb-device vendor-id="2996" />
+    <!-- Lenovo -->
+    <usb-device vendor-id="6127" />
+    <!-- Nokia / HMD -->
+    <usb-device vendor-id="11780" />
+    <!-- Qualcomm (Android phones in MTP/ADB/Charging mode) -->
+    <usb-device vendor-id="1478" />
+    <!-- MediaTek (Android phones) -->
+    <usb-device vendor-id="3725" />
+    <!-- Unisoc / Tecno / Infinix -->
+    <usb-device vendor-id="6018" />
+    <!-- ZTE -->
+    <usb-device vendor-id="6610" />
     <!-- Apple (USB CarPlay / iPhone) -->
     <usb-device vendor-id="1452" />
+
+    <!-- Generic Android MTP / PTP / ADB / AOA interfaces -->
+    <usb-device class="6" />
+    <usb-device class="255" subclass="66" protocol="1" />
+    <usb-device class="255" subclass="255" protocol="0" />
 
     <!-- USB Laptop Admin Serial / Bridge Adapters (FTDI, CP210x, CH340, Prolific) -->
     <usb-device vendor-id="1027" />
     <usb-device vendor-id="4292" />
     <usb-device vendor-id="6790" />
     <usb-device vendor-id="1659" />
-    <!-- Generic CDC-ACM Laptop Bridge -->
-    <usb-device class="2" />
 </resources>

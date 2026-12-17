@@ -112,6 +112,22 @@ export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
     setActiveCaller(label);
   };
 
+  const hasExternalAaReceiver = (() => {
+    try {
+      return Boolean(window.IshminNativeBridge?.hasExternalAaReceiver?.());
+    } catch {
+      return false;
+    }
+  })();
+
+  const externalAaName = (() => {
+    try {
+      return window.IshminNativeBridge?.getExternalAaReceiverName?.() || 'Live AA Receiver';
+    } catch {
+      return 'Live AA Receiver';
+    }
+  })();
+
   // ==================== STANDBY SCREEN (Waiting for USB Phone Plug-In) ====================
   if (!isConnected) {
     return (
@@ -138,20 +154,33 @@ export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
           <h2 className="font-gauge text-lg font-bold tracking-wide mb-1">
             CONNECT PHONE VIA USB FOR ANDROID AUTO
           </h2>
-          <p className="text-xs text-slate-400 max-w-md mb-6">
-            Plug your Android smartphone into any USB port to launch full-screen Android Auto with Google Maps, Phone, Spotify/YT Music/Gaana, Messages &amp; mobile apps.
+          <p className="text-xs text-slate-400 max-w-md mb-5">
+            Plug your Android smartphone into any Raspberry Pi USB port (set USB mode to File Transfer / Android Auto) to start Android Auto automatically.
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-3">
             <button
               onClick={() => {
+                try {
+                  window.IshminNativeBridge?.scanUsbNow?.();
+                } catch {
+                  // ignore
+                }
+                if (hasExternalAaReceiver) {
+                  try {
+                    window.IshminNativeBridge?.launchExternalAndroidAuto?.();
+                    return;
+                  } catch {
+                    // fallback below
+                  }
+                }
                 if (onConnectUsbAndroidAuto) onConnectUsbAndroidAuto();
                 else onStartAndroidAuto();
               }}
               className="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-gauge font-bold text-xs flex items-center gap-2 shadow-lg transition-all"
             >
               <Usb className="w-4 h-4" />
-              <span>CONNECT USB ANDROID AUTO</span>
+              <span>{hasExternalAaReceiver ? `LAUNCH ${externalAaName.toUpperCase()}` : 'CONNECT USB ANDROID AUTO'}</span>
             </button>
             <button
               onClick={onStartCarPlay}
@@ -285,6 +314,14 @@ export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {hasExternalAaReceiver && (
+              <button
+                onClick={() => window.IshminNativeBridge?.launchExternalAndroidAuto?.()}
+                className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-gauge font-bold"
+              >
+                LIVE PHONE SCREEN
+              </button>
+            )}
             {activeApp !== 'dashboard' && (
               <button
                 onClick={() => setActiveApp('dashboard')}

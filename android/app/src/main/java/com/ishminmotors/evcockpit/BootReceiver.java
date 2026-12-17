@@ -15,6 +15,7 @@ public class BootReceiver extends BroadcastReceiver {
         }
         String action = intent.getAction();
         if (Intent.ACTION_BOOT_COMPLETED.equals(action)) {
+            EmteriaBootProvisioner.autoEnableExternalDisplays(context, null);
             Intent launch = new Intent(context, MainActivity.class);
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             launch.putExtra("from_boot", true);

@@ -75,5 +75,51 @@ fi
 cmd package set-home-activity com.ishminmotors.evcockpit/.MainActivity 2>/dev/null || true
 locksettings set-disabled true 2>/dev/null || true
 settings put system screen_off_timeout 2147483647 2>/dev/null || true
+
+# Lock RPi display orientation (180 deg / user_rotation 2, auto-rotate off) + auto-accept external HDMI prompt
+settings put system accelerometer_rotation 0 2>/dev/null || true
+settings put system user_rotation 2 2>/dev/null || true
+setprop persist.sys.display.enable_on_connect 1 2>/dev/null || true
+settings put secure mirror_built_in_display 1 2>/dev/null || true
+settings put global force_desktop_mode_on_external_displays 0 2>/dev/null || true
+settings put global enable_freeform_support 0 2>/dev/null || true
+appops set com.ishminmotors.evcockpit PROJECT_MEDIA allow 2>/dev/null || true
+
+IDS=$(cmd display get-displays 2>/dev/null | sed -n 's/.*Display id \([0-9][0-9]*\).*/\1/p')
+for id in $IDS 1 2 3 4; do
+  if [ "$id" != "0" ]; then
+    cmd display enable-display "$id" 2>/dev/null || true
+  fi
+done
+
+# Install persistent emteria.OS /data/init.d root script to apply rotation & auto-enable external HDMI on every boot
+mkdir -p /data/init.d 2>/dev/null || true
+cat << 'INITEOF' > /data/init.d/99-ishmin-auto-display.sh
+#!/system/bin/sh
+### BEGIN INIT INFO
+# Exec: ready
+### END INIT INFO
+settings put system accelerometer_rotation 0 2>/dev/null || true
+settings put system user_rotation 2 2>/dev/null || true
+setprop persist.sys.display.enable_on_connect 1 2>/dev/null || true
+settings put secure mirror_built_in_display 1 2>/dev/null || true
+settings put global force_desktop_mode_on_external_displays 0 2>/dev/null || true
+settings put global enable_freeform_support 0 2>/dev/null || true
+appops set com.ishminmotors.evcockpit PROJECT_MEDIA allow 2>/dev/null || true
+for attempt in 1 2 3; do
+  settings put system accelerometer_rotation 0 2>/dev/null || true
+  settings put system user_rotation 2 2>/dev/null || true
+  IDS=$(cmd display get-displays 2>/dev/null | sed -n 's/.*Display id \([0-9][0-9]*\).*/\1/p')
+  for id in $IDS 1 2 3 4; do
+    if [ "$id" != "0" ]; then
+      cmd display enable-display "$id" 2>/dev/null || true
+    fi
+  done
+  sleep 2
+done
+INITEOF
+chmod 755 /data/init.d/99-ishmin-auto-display.sh 2>/dev/null || true
+chown root:root /data/init.d/99-ishmin-auto-display.sh 2>/dev/null || true
+
 sync
-echo "  -> [OK] Default HOME launcher locked to Ishmin EV Cockpit."
+echo "  -> [OK] Default HOME launcher locked, rotation locked (user_rotation=2), & external display set to auto-yes."

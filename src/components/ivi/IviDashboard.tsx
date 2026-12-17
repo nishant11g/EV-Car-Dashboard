@@ -141,9 +141,27 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
   // Handsfree Call Simulation (only enabled when AA/CarPlay is connected)
   const isPhoneConnected =
     projection.activeType !== 'NONE' && projection.projectionState === 'ACTIVE_STREAMING';
+  const isAndroidAuto = isPhoneConnected && projection.activeType === 'ANDROID_AUTO';
+  const isCarPlay = isPhoneConnected && projection.activeType === 'CARPLAY';
+  const [aaRouteIndex, setAaRouteIndex] = useState<number>(0);
+  const [activeContactIdx, setActiveContactIdx] = useState<number>(0);
   const [isCallActive, setIsCallActive] = useState<boolean>(false);
   const [isCallMuted, setIsCallMuted] = useState<boolean>(false);
   const [callSeconds, setCallSeconds] = useState<number>(0);
+
+  const AA_NAV_ROUTES = [
+    { dest: 'Ishmin Motors R&D Hub', turn: 'Turn left on 100ft Rd', dist: '500m', eta: '14 min · 6.8 km' },
+    { dest: 'MG Road Metro', turn: 'Straight on Trinity Cir', dist: '850m', eta: '18 min · 9.2 km' },
+    { dest: 'Electronic City Ph 1', turn: 'Take Hosur Flyover', dist: '1.2km', eta: '34 min · 19.4 km' },
+  ];
+  const activeAaRoute = AA_NAV_ROUTES[aaRouteIndex % AA_NAV_ROUTES.length];
+
+  const PHONE_CONTACTS = [
+    { name: 'Sarah Jenkins', number: '+91 98450 11223', initials: 'SJ' },
+    { name: 'Arjun Mehta', number: '+91 98451 44556', initials: 'AM' },
+    { name: 'Priya Nair', number: '+91 99002 77889', initials: 'PN' },
+  ];
+  const activeContact = PHONE_CONTACTS[activeContactIdx % PHONE_CONTACTS.length];
 
   useEffect(() => {
     if (!isPhoneConnected && isCallActive) {
@@ -435,11 +453,11 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
           <div className="flex-1 flex items-center justify-center">
             <div className={`w-full max-w-md rounded-2xl p-6 border text-center ${tileBase}`}>
               <div className="w-16 h-16 rounded-full bg-sky-600 text-white font-gauge font-bold text-xl flex items-center justify-center mx-auto mb-3">
-                SJ
+                {activeContact.initials}
               </div>
-              <div className="text-lg font-bold">Sarah Jenkins</div>
+              <div className="text-lg font-bold">{activeContact.name}</div>
               <div className="text-xs font-mono-telemetry text-slate-400 mt-1">
-                {isCallActive ? `IN CALL · ${formatDuration(callSeconds)}` : projection.deviceModel}
+                {isCallActive ? `IN CALL · ${formatDuration(callSeconds)}` : `${activeContact.number} · ${projection.deviceModel}`}
               </div>
               <div className="grid grid-cols-2 gap-3 mt-6">
                 <button
@@ -527,17 +545,23 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
     >
       {/* ==================== LEFT 25% COLUMN (col-span-3): NAVIGATION | FM | PHONE ==================== */}
       <div className="col-span-3 flex flex-col gap-2 min-h-0">
-        {/* 1. NAVIGATION (Top-Left) */}
+        {/* 1. NAVIGATION (Top-Left) — Switches in place to Google Navigation (AA) or Apple Maps (CarPlay) when connected */}
         <div
           onClick={() => setCenterFocus('navigation')}
           className={`flex-[1.15] rounded-2xl p-2.5 border flex flex-col justify-between cursor-pointer transition-all min-h-0 ${
             centerFocus === 'navigation' ? tileActive : tileBase
           }`}
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-gauge font-bold tracking-wider uppercase">NAV</span>
-            <span className="font-mono-telemetry text-[11px] font-bold text-sky-500 tabular-nums">
-              500m
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11px] font-gauge font-bold tracking-wider uppercase truncate">
+              {isAndroidAuto ? 'GOOGLE NAV' : isCarPlay ? 'APPLE MAPS' : 'NAV'}
+            </span>
+            <span
+              className={`font-mono-telemetry text-[11px] font-bold tabular-nums shrink-0 ${
+                isAndroidAuto ? 'text-emerald-600 dark:text-emerald-400' : 'text-sky-500'
+              }`}
+            >
+              {isPhoneConnected ? activeAaRoute.dist : '500m'}
             </span>
           </div>
 
@@ -554,20 +578,28 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
               />
               <path
                 d="M60 85 L62 42 L130 28"
-                stroke={isLight ? '#0284c7' : '#06b6d4'}
-                strokeWidth="3.5"
+                stroke={isAndroidAuto ? '#10b981' : isLight ? '#0284c7' : '#06b6d4'}
+                strokeWidth="4"
                 fill="none"
                 strokeLinecap="round"
               />
             </svg>
-            <div className="absolute top-1/2 left-[38%] -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-sky-500 flex items-center justify-center shadow">
+            <div
+              className={`absolute top-1/2 left-[38%] -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full flex items-center justify-center shadow ${
+                isAndroidAuto ? 'bg-emerald-600' : 'bg-sky-500'
+              }`}
+            >
               <Navigation className="w-3 h-3 text-white" />
             </div>
           </div>
 
-          <div className="flex items-center justify-between text-[11px] font-mono-telemetry">
-            <span className="font-semibold truncate">Turn Left</span>
-            <span className="text-slate-400 tabular-nums">2.5 km</span>
+          <div className="flex items-center justify-between text-[11px] font-mono-telemetry gap-1">
+            <span className="font-semibold truncate">
+              {isPhoneConnected ? activeAaRoute.turn : 'Turn Left'}
+            </span>
+            <span className="text-slate-400 tabular-nums shrink-0">
+              {isPhoneConnected ? activeAaRoute.eta.split('·')[0].trim() : '2.5 km'}
+            </span>
           </div>
         </div>
 
@@ -663,9 +695,9 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
           ) : (
             <>
               <div className="my-auto">
-                <div className="text-xs font-bold truncate">Sarah Jenkins</div>
-                <div className="text-[10px] font-mono-telemetry text-slate-400">
-                  {isCallActive ? formatDuration(callSeconds) : 'Connected'}
+                <div className="text-xs font-bold truncate">{activeContact.name}</div>
+                <div className="text-[10px] font-mono-telemetry text-slate-400 truncate">
+                  {isCallActive ? formatDuration(callSeconds) : projection.deviceModel}
                 </div>
               </div>
               <div
@@ -854,14 +886,30 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
             </div>
           )}
 
-          {/* 2. NAVIGATION (60% Detail in Center + 2 Small Round Buttons: Cluster Maps & Maximize) */}
+          {/* 2. NAVIGATION (60% Detail in Center — Google Navigation when AA active, Apple Maps when CarPlay active) */}
           {centerFocus === 'navigation' && (
             <div className="flex-1 flex flex-col justify-between min-h-0">
-              <div className="flex items-center gap-2">
-                <Navigation className="w-4 h-4 text-sky-500" />
-                <span className="font-gauge font-bold text-xs uppercase tracking-wider">
-                  NAVIGATION · 500M TURN LEFT
-                </span>
+              <div className="flex items-center justify-between gap-2 pr-8">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Navigation className={`w-4 h-4 shrink-0 ${isAndroidAuto ? 'text-emerald-500' : 'text-sky-500'}`} />
+                  <span className="font-gauge font-bold text-xs uppercase tracking-wider truncate">
+                    {isAndroidAuto
+                      ? `GOOGLE MAPS · ${activeAaRoute.turn.toUpperCase()}`
+                      : isCarPlay
+                      ? `APPLE MAPS · ${activeAaRoute.turn.toUpperCase()}`
+                      : 'NAVIGATION · 500M TURN LEFT'}
+                  </span>
+                </div>
+                {isPhoneConnected && (
+                  <button
+                    onClick={() => setAaRouteIndex((idx) => (idx + 1) % AA_NAV_ROUTES.length)}
+                    className={`px-2 py-0.5 rounded-lg border text-[10px] font-gauge font-bold shrink-0 ${
+                      isLight ? 'bg-[#eae9e3] border-black text-slate-900' : 'bg-[#080d17] border-white text-emerald-400'
+                    }`}
+                  >
+                    NEXT DEST
+                  </button>
+                )}
               </div>
 
               <div
@@ -870,6 +918,12 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                   isLight ? 'border-black bg-[#e8eceb]' : 'border-white bg-[#050a14]'
                 }`}
               >
+                {isPhoneConnected && (
+                  <div className="absolute top-2 left-2 z-10 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-gauge font-bold shadow">
+                    {activeAaRoute.dest}
+                  </div>
+                )}
+
                 <svg viewBox="0 0 360 180" className="w-full h-full">
                   <path
                     d="M15 35 L345 55 M20 120 L340 105 M80 10 L95 170 M180 10 L175 170 M270 10 L280 170"
@@ -878,12 +932,12 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                   />
                   <path
                     d="M175 170 L178 82 L295 45"
-                    stroke="#0ea5e9"
-                    strokeWidth="5"
+                    stroke={isAndroidAuto ? '#10b981' : '#0ea5e9'}
+                    strokeWidth="5.5"
                     fill="none"
                     strokeLinecap="round"
                   />
-                  <circle cx="178" cy="100" r="8" fill="#06b6d4" />
+                  <circle cx="178" cy="100" r="8" fill={isAndroidAuto ? '#34d399' : '#06b6d4'} />
                 </svg>
 
                 {/* 2 Small Round Buttons inside Center Navigation (1: Enable Cluster Maps below Range, 2: Maximize Full Screen) */}
@@ -926,9 +980,13 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
               </div>
 
               <div className="flex items-center justify-between text-xs font-mono-telemetry pr-8">
-                <span className="font-bold">ETA 11:05 AM</span>
+                <span className="font-bold">
+                  {isPhoneConnected ? activeAaRoute.eta : 'ETA 11:05 AM'}
+                </span>
                 <span className="text-slate-500 tabular-nums">
-                  2.5 km · Cluster Map: {clusterMapsEnabled ? 'ON' : 'OFF'}
+                  {isPhoneConnected
+                    ? `${projection.deviceModel}`
+                    : `2.5 km · Cluster Map: ${clusterMapsEnabled ? 'ON' : 'OFF'}`}
                 </span>
               </div>
             </div>
@@ -1058,21 +1116,42 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
               onClick={() => isPhoneConnected && setFullScreenItem('phone')}
               className="flex-1 flex flex-col justify-between pr-6"
             >
-              <span className="font-gauge font-bold text-xs uppercase tracking-wider">PHONE</span>
+              <span className="font-gauge font-bold text-xs uppercase tracking-wider">
+                {isAndroidAuto ? 'ANDROID AUTO PHONE' : isCarPlay ? 'CARPLAY PHONE' : 'PHONE'}
+              </span>
               {!isPhoneConnected ? (
                 <div className="flex-1 flex items-center justify-center text-xs text-slate-500">
                   Connect AA / CarPlay to enable Phone
                 </div>
               ) : (
                 <div className="my-auto flex flex-col items-center gap-2 cursor-pointer">
-                  <div className="text-base font-bold">Sarah Jenkins</div>
-                  <div className="text-xs font-mono-telemetry text-slate-400">
-                    {isCallActive ? formatDuration(callSeconds) : projection.deviceModel}
+                  <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                    {PHONE_CONTACTS.map((c, idx) => (
+                      <button
+                        key={c.number}
+                        onClick={() => setActiveContactIdx(idx)}
+                        className={`px-2 py-1 rounded-lg border text-[10px] font-gauge font-bold ${
+                          idx === activeContactIdx
+                            ? 'bg-sky-600 text-white border-sky-500'
+                            : isLight
+                            ? 'bg-[#eae9e3] border-black text-slate-800'
+                            : 'bg-[#080d17] border-white text-slate-200'
+                        }`}
+                      >
+                        {c.name.split(' ')[0]}
+                      </button>
+                    ))}
                   </div>
-                  <div className="flex items-center gap-2 mt-2" onClick={(e) => e.stopPropagation()}>
+                  <div className="text-base font-bold">{activeContact.name}</div>
+                  <div className="text-xs font-mono-telemetry text-slate-400">
+                    {isCallActive ? formatDuration(callSeconds) : `${activeContact.number} · ${projection.deviceModel}`}
+                  </div>
+                  <div className="flex items-center gap-2 mt-1" onClick={(e) => e.stopPropagation()}>
                     <button
                       onClick={() => setIsCallMuted(!isCallMuted)}
-                      className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-gauge font-bold flex items-center gap-1"
+                      className={`px-4 py-2 rounded-xl border text-xs font-gauge font-bold flex items-center gap-1 ${
+                        isLight ? 'border-black bg-[#eae9e3]' : 'border-white bg-[#080d17]'
+                      }`}
                     >
                       {isCallMuted ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
                       <span>{isCallMuted ? 'MUTED' : 'MUTE'}</span>
@@ -1099,7 +1178,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
             </div>
           )}
 
-          {/* 6. AA / CARPLAY (60% Quick Connect — Selecting projects full screen) */}
+          {/* 6. AA / CARPLAY (60% Quick Connect — Integrates directly into NAV, Media & Phone cards on Primary IVI) */}
           {centerFocus === 'projection' && (
             <div className="flex-1 flex flex-col justify-between pr-6">
               <div className="flex items-center gap-2">
@@ -1113,26 +1192,37 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                 <button
                   onClick={() => {
                     onStartCarPlay();
-                    onNavigateTo('projection');
                   }}
-                  className="p-3 rounded-xl border border-sky-500/40 bg-sky-600/10 hover:bg-sky-600/20 text-left transition-all"
+                  className={`p-3 rounded-xl border text-left transition-all ${
+                    isCarPlay
+                      ? 'border-sky-500 bg-sky-600/20'
+                      : 'border-sky-500/40 bg-sky-600/10 hover:bg-sky-600/20'
+                  }`}
                 >
                   <div className="font-gauge font-bold text-sm">Apple CarPlay</div>
                   <div className="text-[11px] font-mono-telemetry text-slate-400">
-                    {projection.activeType === 'CARPLAY' ? 'Connected' : 'Tap to Project'}
+                    {isCarPlay ? 'Active in IVI Cards' : 'Tap to Link'}
                   </div>
                 </button>
 
                 <button
                   onClick={() => {
+                    try {
+                      window.IshminNativeBridge?.scanUsbNow?.();
+                    } catch {
+                      // ignore
+                    }
                     onStartAndroidAuto();
-                    onNavigateTo('projection');
                   }}
-                  className="p-3 rounded-xl border border-emerald-500/40 bg-emerald-600/10 hover:bg-emerald-600/20 text-left transition-all"
+                  className={`p-3 rounded-xl border text-left transition-all ${
+                    isAndroidAuto
+                      ? 'border-emerald-500 bg-emerald-600/20'
+                      : 'border-emerald-500/40 bg-emerald-600/10 hover:bg-emerald-600/20'
+                  }`}
                 >
                   <div className="font-gauge font-bold text-sm">Android Auto</div>
                   <div className="text-[11px] font-mono-telemetry text-slate-400">
-                    {projection.activeType === 'ANDROID_AUTO' ? 'Connected' : 'Tap to Project'}
+                    {isAndroidAuto ? 'Active in IVI Cards' : 'Tap to Link'}
                   </div>
                 </button>
               </div>
@@ -1146,7 +1236,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                 </button>
               ) : (
                 <div className="text-[11px] font-mono-telemetry text-slate-400">
-                  FM & Phone switch automatically on link
+                  Google Nav, Media &amp; Phone cards activate in place on USB link
                 </div>
               )}
             </div>
@@ -1308,22 +1398,16 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
 
         {/* 2. AA / CARPLAY */}
         <div
-          onClick={() => {
-            if (isPhoneConnected) {
-              onNavigateTo('projection');
-            } else {
-              setCenterFocus('projection');
-            }
-          }}
+          onClick={() => setCenterFocus('projection')}
           className={`rounded-2xl p-2.5 border flex items-center justify-between cursor-pointer transition-all ${
             centerFocus === 'projection' ? tileActive : tileBase
           }`}
         >
-          <div>
+          <div className="min-w-0 pr-1">
             <span className="text-[11px] font-gauge font-bold tracking-wider uppercase block">
               AA / CARPLAY
             </span>
-            <span className="text-[10px] font-mono-telemetry text-slate-500">
+            <span className="text-[10px] font-mono-telemetry text-slate-500 block truncate">
               {projection.activeType === 'CARPLAY'
                 ? 'CarPlay Active'
                 : projection.activeType === 'ANDROID_AUTO'
@@ -1331,7 +1415,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                 : 'Tap to Link'}
             </span>
           </div>
-          <Smartphone className={`w-4 h-4 ${isPhoneConnected ? 'text-emerald-500' : 'text-sky-500'}`} />
+          <Smartphone className={`w-4 h-4 shrink-0 ${isPhoneConnected ? 'text-emerald-500' : 'text-sky-500'}`} />
         </div>
 
         {/* 3 & 4. TEMP + T1 (Motor & Battery A / B) */}

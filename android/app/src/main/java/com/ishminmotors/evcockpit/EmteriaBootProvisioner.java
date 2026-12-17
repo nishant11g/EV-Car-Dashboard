@@ -77,6 +77,46 @@ public final class EmteriaBootProvisioner {
         });
     }
 
+    /**
+     * Automatically approves/enables any connected secondary Micro-HDMI display on Android 15/16
+     * (emteria.OS) so the "Mirror to external display?" prompt is auto-accepted without manual taps.
+     */
+    public static void autoEnableExternalDisplays(Context context, Runnable onCompleted) {
+        EXECUTOR.execute(() -> {
+            try {
+                String rootShell = findRootShellBinary();
+                if (rootShell != null) {
+                    String script = buildAutoEnableExternalDisplayScript();
+                    runRootScript(rootShell, script);
+                }
+            } catch (Exception e) {
+                Log.d(TAG, "Auto-enable external display skipped: " + e.getMessage());
+            } finally {
+                if (onCompleted != null) {
+                    onCompleted.run();
+                }
+            }
+        });
+    }
+
+    private static String buildAutoEnableExternalDisplayScript() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("settings put system accelerometer_rotation 0 2>/dev/null || true\n");
+        sb.append("settings put system user_rotation 2 2>/dev/null || true\n");
+        sb.append("setprop persist.sys.display.enable_on_connect 1 2>/dev/null || true\n");
+        sb.append("settings put secure mirror_built_in_display 1 2>/dev/null || true\n");
+        sb.append("settings put global force_desktop_mode_on_external_displays 0 2>/dev/null || true\n");
+        sb.append("settings put global enable_freeform_support 0 2>/dev/null || true\n");
+        sb.append("IDS=$(cmd display get-displays 2>/dev/null | sed -n 's/.*Display id \\([0-9][0-9]*\\).*/\\1/p')\n");
+        sb.append("for id in $IDS 1 2 3 4; do\n");
+        sb.append("  if [ \"$id\" != \"0\" ]; then\n");
+        sb.append("    cmd display enable-display \"$id\" 2>/dev/null || true\n");
+        sb.append("  fi\n");
+        sb.append("done\n");
+        sb.append("exit 0\n");
+        return sb.toString();
+    }
+
     private static long getAppVersionCode(Context context) {
         try {
             PackageInfo info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
@@ -208,6 +248,44 @@ public final class EmteriaBootProvisioner {
         sb.append("cmd package set-home-activity com.ishminmotors.evcockpit/.MainActivity 2>/dev/null || true\n");
         sb.append("locksettings set-disabled true 2>/dev/null || true\n");
         sb.append("settings put system screen_off_timeout 2147483647 2>/dev/null || true\n");
+
+        // 4. Lock display orientation (accelerometer_rotation=0, user_rotation=2), auto-accept external display prompt, and install /data/init.d boot script
+        sb.append("settings put system accelerometer_rotation 0 2>/dev/null || true\n");
+        sb.append("settings put system user_rotation 2 2>/dev/null || true\n");
+        sb.append("setprop persist.sys.display.enable_on_connect 1 2>/dev/null || true\n");
+        sb.append("settings put secure mirror_built_in_display 1 2>/dev/null || true\n");
+        sb.append("settings put global force_desktop_mode_on_external_displays 0 2>/dev/null || true\n");
+        sb.append("settings put global enable_freeform_support 0 2>/dev/null || true\n");
+        sb.append("appops set com.ishminmotors.evcockpit PROJECT_MEDIA allow 2>/dev/null || true\n");
+        sb.append("IDS=$(cmd display get-displays 2>/dev/null | sed -n 's/.*Display id \\([0-9][0-9]*\\).*/\\1/p')\n");
+        sb.append("for id in $IDS 1 2 3 4; do\n");
+        sb.append("  if [ \"$id\" != \"0\" ]; then cmd display enable-display \"$id\" 2>/dev/null || true; fi\n");
+        sb.append("done\n");
+        sb.append("mkdir -p /data/init.d 2>/dev/null || true\n");
+        sb.append("cat << 'INITEOF' > /data/init.d/99-ishmin-auto-display.sh\n");
+        sb.append("#!/system/bin/sh\n");
+        sb.append("### BEGIN INIT INFO\n");
+        sb.append("# Exec: ready\n");
+        sb.append("### END INIT INFO\n");
+        sb.append("settings put system accelerometer_rotation 0 2>/dev/null || true\n");
+        sb.append("settings put system user_rotation 2 2>/dev/null || true\n");
+        sb.append("setprop persist.sys.display.enable_on_connect 1 2>/dev/null || true\n");
+        sb.append("settings put secure mirror_built_in_display 1 2>/dev/null || true\n");
+        sb.append("settings put global force_desktop_mode_on_external_displays 0 2>/dev/null || true\n");
+        sb.append("settings put global enable_freeform_support 0 2>/dev/null || true\n");
+        sb.append("appops set com.ishminmotors.evcockpit PROJECT_MEDIA allow 2>/dev/null || true\n");
+        sb.append("for attempt in 1 2 3; do\n");
+        sb.append("  settings put system accelerometer_rotation 0 2>/dev/null || true\n");
+        sb.append("  settings put system user_rotation 2 2>/dev/null || true\n");
+        sb.append("  IDS=$(cmd display get-displays 2>/dev/null | sed -n 's/.*Display id \\([0-9][0-9]*\\).*/\\1/p')\n");
+        sb.append("  for id in $IDS 1 2 3 4; do\n");
+        sb.append("    if [ \"$id\" != \"0\" ]; then cmd display enable-display \"$id\" 2>/dev/null || true; fi\n");
+        sb.append("  done\n");
+        sb.append("  sleep 2\n");
+        sb.append("done\n");
+        sb.append("INITEOF\n");
+        sb.append("chmod 755 /data/init.d/99-ishmin-auto-display.sh 2>/dev/null || true\n");
+        sb.append("chown root:root /data/init.d/99-ishmin-auto-display.sh 2>/dev/null || true\n");
         sb.append("sync\n");
         sb.append("exit 0\n");
         return sb.toString();
