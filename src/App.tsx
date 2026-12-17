@@ -169,11 +169,7 @@ export default function App() {
       });
     };
 
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(markSelfReady).catch(markSelfReady);
-    } else {
-      markSelfReady();
-    }
+    markSelfReady();
 
     const handleDisplayEvent = (event: Event) => {
       const detail = (event as CustomEvent<IshminDisplayEventDetail>).detail;

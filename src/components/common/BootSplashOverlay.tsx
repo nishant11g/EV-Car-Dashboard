@@ -55,7 +55,7 @@ export const BootSplashOverlay: React.FC<BootSplashOverlayProps> = ({
 
   return (
     <div
-      className={`fixed inset-0 z-[9999] bg-black flex items-center justify-center select-none transition-opacity duration-450 ${
+      className={`fixed inset-0 z-[9999] bg-black flex items-center justify-center select-none transition-opacity duration-500 ${
         phase === 'fading' ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >

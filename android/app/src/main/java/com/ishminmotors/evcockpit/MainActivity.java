@@ -23,7 +23,6 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 
 import androidx.core.content.ContextCompat;
-import androidx.core.splashscreen.SplashScreen;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -41,8 +40,8 @@ import java.util.HashMap;
  *   with presentation + non-default display fallback and cold-boot EDID retries.
  * - Root Boot Provisioner: Automatically installs Fiery Run bootanimation.zip, disables the RPi
  *   rainbow splash screen in /boot/config.txt, and locks this app as the persistent HOME launcher.
- * - Readiness-Driven Splash Handoff: Holds Android SplashScreen until WebView mounts, then lets
- *   the Fiery Run overlay dissolve automatically once both IVI and Cluster finish rendering.
+ * - Seamless Splash Handoff: Renders Fiery Run logo from instant launch through WebView mount,
+ *   dissolving automatically once both IVI and Cluster finish rendering.
  * - USB Laptop Detection: Unlocks Admin Console automatically when a Laptop connects over USB.
  * - USB Phone Detection: Triggers Android Auto USB-AOA projection when a Smartphone connects over USB.
  */
@@ -56,7 +55,6 @@ public class MainActivity extends BridgeActivity {
     private UsbManager usbManager;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
-    private volatile boolean isPrimaryWebViewReady = false;
     private volatile boolean hasSecondaryDisplay = false;
     private volatile boolean isSecondaryClusterReady = false;
 
@@ -126,10 +124,13 @@ public class MainActivity extends BridgeActivity {
     @SuppressLint("AddJavascriptInterface")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        SplashScreen splashScreen = SplashScreen.installSplashScreen(this);
-        splashScreen.setKeepOnScreenCondition(() -> !isPrimaryWebViewReady);
-
         super.onCreate(savedInstanceState);
+
+        try {
+            WebView.setWebContentsDebuggingEnabled(true);
+        } catch (Exception ignored) {
+            // Ignore if WebView debugging unavailable
+        }
 
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().getDecorView().setBackgroundColor(Color.BLACK);
@@ -142,25 +143,38 @@ public class MainActivity extends BridgeActivity {
             primaryWebView.addJavascriptInterface(new IshminNativeBridge(), "IshminNativeBridge");
         }
 
-        // Failsafe: never hold native Android splash longer than 5 seconds
-        mainHandler.postDelayed(() -> isPrimaryWebViewReady = true, 5000);
-
         // Silently provision emteria.OS bootanimation.zip, disable_splash=1, and HOME launcher via root
-        EmteriaBootProvisioner.provisionIfNeeded(this);
-
-        displayManager = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
-        if (displayManager != null) {
-            displayManager.registerDisplayListener(displayListener, mainHandler);
+        try {
+            EmteriaBootProvisioner.provisionIfNeeded(this);
+        } catch (Exception ignored) {
+            // Never block UI startup
         }
 
-        usbManager = (UsbManager) getSystemService(Context.USB_SERVICE);
-        registerUsbBroadcastReceiver();
+        try {
+            displayManager = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
+            if (displayManager != null) {
+                displayManager.registerDisplayListener(displayListener, mainHandler);
+            }
+        } catch (Exception ignored) {
+            // Never block UI startup
+        }
+
+        try {
+            usbManager = (UsbManager) getSystemService(Context.USB_SERVICE);
+            registerUsbBroadcastReceiver();
+        } catch (Exception ignored) {
+            // Never block UI startup
+        }
 
         // Attach secondary 7.9" Micro-HDMI Cluster immediately + cold-boot EDID retries
         attachSecondaryClusterIfPresent();
         mainHandler.postDelayed(this::attachSecondaryClusterIfPresent, 1200);
         mainHandler.postDelayed(this::attachSecondaryClusterIfPresent, 3500);
         mainHandler.postDelayed(this::attachSecondaryClusterIfPresent, 6500);
+
+        // Broadcast display state after WebView finishes loading
+        mainHandler.postDelayed(this::dispatchDisplayStatusEvent, 800);
+        mainHandler.postDelayed(this::dispatchDisplayStatusEvent, 2000);
 
         // Check initial USB devices after WebView mounts
         mainHandler.postDelayed(this::scanConnectedUsbDevices, 2000);
@@ -169,7 +183,6 @@ public class MainActivity extends BridgeActivity {
     public class IshminNativeBridge {
         @JavascriptInterface
         public void notifyIviReady() {
-            isPrimaryWebViewReady = true;
             dispatchDisplayStatusEvent();
         }
 

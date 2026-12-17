@@ -11,12 +11,82 @@
     <meta property="og:description" content="Android 14/15 Automotive EV Cockpit featuring decoupled Digital Instrument Cluster, In-Vehicle Infotainment, virtual display emulation, real-time CAN bus telemetry, and AIS-071 telltales." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+      html, body, #root {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        background-color: #000000;
+        overflow: hidden;
+      }
+      #ishmin-preboot {
+        position: fixed;
+        inset: 0;
+        background: #000000;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        z-index: 9998;
+      }
+      #ishmin-preboot img {
+        width: 72%;
+        max-width: 740px;
+        max-height: 72%;
+        object-fit: contain;
+      }
+      #ishmin-boot-error {
+        display: none;
+        position: fixed;
+        left: 16px;
+        right: 16px;
+        bottom: 16px;
+        z-index: 10000;
+        background: rgba(127, 29, 29, 0.95);
+        color: #ffffff;
+        border: 1px solid #f87171;
+        border-radius: 10px;
+        padding: 12px 16px;
+        font-family: monospace;
+        font-size: 12px;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="ishmin-preboot">
+        <img src="/assets/aistudio/Ishmin_Firey_run_25dce96d.png" alt="Ishmin Motors" />
+      </div>
+    </div>
+    <div id="ishmin-boot-error"></div>
+    <script>
+      (function () {
+        var showErr = function (msg) {
+          var box = document.getElementById('ishmin-boot-error');
+          if (!box) return;
+          box.style.display = 'block';
+          box.textContent = 'Ishmin Cockpit Boot Error: ' + msg;
+        };
+        window.addEventListener('error', function (e) {
+          if (e && e.message) showErr(e.message + (e.filename ? ' (' + e.filename + ':' + e.lineno + ')' : ''));
+        });
+        window.addEventListener('unhandledrejection', function (e) {
+          var r = e && e.reason;
+          showErr(r && r.message ? r.message : String(r || 'Unhandled promise rejection'));
+        });
+        window.addEventListener('load', function () {
+          if (navigator.onLine) {
+            var link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.href = 'https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap';
+            document.head.appendChild(link);
+          }
+        });
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

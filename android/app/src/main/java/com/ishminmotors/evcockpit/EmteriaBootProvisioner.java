@@ -153,15 +153,20 @@ public final class EmteriaBootProvisioner {
 
     private static String buildProvisioningScript(String cachedZipPath) {
         StringBuilder sb = new StringBuilder();
-        // 1. Install Fiery Run bootanimation.zip on emteria.OS (/oem/media + /data/local)
-        sb.append("mount -o remount,rw /oem 2>/dev/null || true\n");
-        sb.append("mkdir -p /oem/media\n");
-        sb.append("cp '").append(cachedZipPath).append("' /oem/media/bootanimation.zip\n");
-        sb.append("chmod 755 /oem/media\n");
-        sb.append("chmod 644 /oem/media/bootanimation.zip\n");
-        sb.append("mkdir -p /data/local\n");
-        sb.append("cp '").append(cachedZipPath).append("' /data/local/bootanimation.zip 2>/dev/null || true\n");
+        // 1. Install Fiery Run bootanimation.zip on emteria.OS (/data/local + /oem/media) with SELinux restorecon
+        sb.append("mkdir -p /data/local 2>/dev/null || true\n");
+        sb.append("cat '").append(cachedZipPath).append("' > /data/local/bootanimation.zip 2>/dev/null || true\n");
         sb.append("chmod 644 /data/local/bootanimation.zip 2>/dev/null || true\n");
+        sb.append("chown root:root /data/local/bootanimation.zip 2>/dev/null || true\n");
+        sb.append("restorecon /data/local/bootanimation.zip 2>/dev/null || true\n");
+
+        sb.append("mount -o remount,rw /oem 2>/dev/null || true\n");
+        sb.append("mkdir -p /oem/media 2>/dev/null || true\n");
+        sb.append("cat '").append(cachedZipPath).append("' > /oem/media/bootanimation.zip 2>/dev/null || true\n");
+        sb.append("chmod 755 /oem/media 2>/dev/null || true\n");
+        sb.append("chmod 644 /oem/media/bootanimation.zip 2>/dev/null || true\n");
+        sb.append("chown root:root /oem/media/bootanimation.zip 2>/dev/null || true\n");
+        sb.append("restorecon -R /oem/media 2>/dev/null || true\n");
 
         // 2. Disable Raspberry Pi 4B rainbow splash screen & boot logs in /boot/config.txt & cmdline.txt
         sb.append("BOOT_DIR=\"\"\n");
@@ -172,7 +177,7 @@ public final class EmteriaBootProvisioner {
         sb.append("if [ -z \"$BOOT_DIR\" ]; then\n");
         sb.append("  TMP_BOOT=/data/local/tmp/ishmin_rpi_boot\n");
         sb.append("  mkdir -p \"$TMP_BOOT\"\n");
-        sb.append("  for dev in /dev/block/mmcblk0p1 /dev/block/by-name/boot /dev/block/platform/*/by-name/boot; do\n");
+        sb.append("  for dev in /dev/block/mmcblk0p1 /dev/block/mmcblk1p1 /dev/block/by-name/boot /dev/block/platform/*/by-name/boot; do\n");
         sb.append("    if [ -b \"$dev\" ]; then\n");
         sb.append("      if mount -t vfat -o rw \"$dev\" \"$TMP_BOOT\" 2>/dev/null || mount -o rw \"$dev\" \"$TMP_BOOT\" 2>/dev/null; then\n");
         sb.append("        if [ -f \"$TMP_BOOT/config.txt\" ]; then BOOT_DIR=\"$TMP_BOOT\"; TEMP_MOUNTED=1; break; fi\n");
@@ -185,7 +190,7 @@ public final class EmteriaBootProvisioner {
         sb.append("  mount -o remount,rw \"$BOOT_DIR\" 2>/dev/null || true\n");
         sb.append("  CFG=\"$BOOT_DIR/config.txt\"\n");
         sb.append("  if [ -f \"$CFG\" ] && ! grep -Eq '^[[:space:]]*disable_splash=1' \"$CFG\"; then\n");
-        sb.append("    printf '\\n# Ishmin Motors EV Cockpit - suppress RPi rainbow screen\\ndisable_splash=1\\n' >> \"$CFG\"\n");
+        sb.append("    printf '\\n# Ishmin Motors EV Cockpit - suppress RPi rainbow screen\\ndisable_splash=1\\navoid_warnings=1\\n' >> \"$CFG\"\n");
         sb.append("  fi\n");
         sb.append("  CMD=\"$BOOT_DIR/cmdline.txt\"\n");
         sb.append("  if [ -f \"$CMD\" ]; then\n");

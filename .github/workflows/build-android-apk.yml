@@ -55,15 +55,19 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease assembleDebug --stacktrace
 
-      - name: Prepare APK artifacts
+      - name: Prepare APK & emteria.OS provisioning artifacts
         run: |
           mkdir -p apk-output
           cp android/app/build/outputs/apk/release/*.apk apk-output/Ishmin-EV-Cockpit-v0.3-release.apk
           cp android/app/build/outputs/apk/debug/*.apk apk-output/Ishmin-EV-Cockpit-v0.3-debug.apk
+          cp android/app/src/main/assets/boot/bootanimation.zip apk-output/bootanimation.zip
+          cp scripts/provision-rpi-emteria.bat apk-output/provision-rpi-emteria.bat
+          cp scripts/provision-rpi-emteria.sh apk-output/provision-rpi-emteria.sh
+          chmod +x apk-output/provision-rpi-emteria.sh
 
-      - name: Upload Ishmin EV Cockpit APKs
+      - name: Upload Ishmin EV Cockpit APKs & Provisioner
         uses: actions/upload-artifact@v6
         with:
           name: Ishmin-EV-Cockpit-v0.3-APK
-          path: apk-output/*.apk
+          path: apk-output/*
           retention-days: 30
