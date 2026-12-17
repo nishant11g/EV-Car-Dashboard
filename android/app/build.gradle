@@ -16,10 +16,11 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    signingConfigs {
-        release {
-            def ksPath = System.getenv("ISHMIN_KEYSTORE_FILE")
-            if (ksPath != null && !ksPath.isEmpty() && file(ksPath).exists()) {
+    def ksPath = System.getenv("ISHMIN_KEYSTORE_FILE")
+    def hasCustomKeystore = ksPath != null && !ksPath.isEmpty() && file(ksPath).exists()
+    if (hasCustomKeystore) {
+        signingConfigs {
+            release {
                 storeFile file(ksPath)
                 storePassword System.getenv("ISHMIN_KEYSTORE_PASSWORD")
                 keyAlias System.getenv("ISHMIN_KEY_ALIAS")
@@ -31,12 +32,7 @@ android {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-            def ksPath = System.getenv("ISHMIN_KEYSTORE_FILE")
-            if (ksPath != null && !ksPath.isEmpty() && file(ksPath).exists()) {
-                signingConfig signingConfigs.release
-            } else {
-                signingConfig signingConfigs.debug
-            }
+            signingConfig hasCustomKeystore ? signingConfigs.release : signingConfigs.debug
         }
     }
 }
@@ -50,6 +46,7 @@ repositories {
 dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.core:core:$androidxCoreVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
