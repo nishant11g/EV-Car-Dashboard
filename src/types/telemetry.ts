@@ -32,8 +32,14 @@ export interface TelltaleState {
 }
 
 export interface BmsData {
-  soc: number;                 // State of Charge (%)
-  soh: number;                 // State of Health (%)
+  soc: number;                 // Combined State of Charge (%)
+  soh: number;                 // Combined State of Health (%)
+  packASoc: number;            // Battery Pack A SoC (%)
+  packBSoc: number;            // Battery Pack B SoC (%)
+  packASoh: number;            // Battery Pack A SoH (%)
+  packBSoh: number;            // Battery Pack B SoH (%)
+  packATempC: number;          // Battery Pack A Temp (°C)
+  packBTempC: number;          // Battery Pack B Temp (°C)
   packVoltage: number;         // Volts (V)
   packCurrent: number;         // Amperes (A, + discharge, - regen/charge)
   packPowerKw: number;         // Calculated Power (kW)
@@ -43,6 +49,14 @@ export interface BmsData {
   maxCellTemp: number;         // Max cell temperature (°C)
   chargingStatus: 'DISCONNECTED' | 'CONNECTED_IDLE' | 'AC_CHARGING' | 'DC_FAST_CHARGING';
   chargeTimeRemainingMin: number;
+}
+
+export type StreamingMusicApp = 'Spotify' | 'YT Music' | 'Amazon Music' | 'Gaana';
+
+export interface FmStation {
+  freqMhz: string;
+  name: string;
+  city: string;
 }
 
 export interface MotorTelemetry {

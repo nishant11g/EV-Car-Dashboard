@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ishmin Motors EV Cockpit - Hardware Bring-Up Specification & Requirement Package (RFQ-IMPL-AUTO-2026-004-R2)</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap');
+    
+    :root {
+      --primary: #0284c7;
+      --primary-dark: #0369a1;
+      --secondary: #0f172a;
+      --accent: #0ea5e9;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --bg: #f8fafc;
+      --card-bg: #ffffff;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      font-size: 13.5px;
+      padding: 24px;
+    }
+
+    .doc-container {
+      max-width: 1080px;
+      margin: 0 auto;
+      background: var(--card-bg);
+      padding: 48px;
+      border-radius: 16px;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.02);
+      border: 1px solid var(--border);
+    }
+
+    /* Floating Action Bar (Screen Only) */
+    .action-bar {
+      position: sticky;
+      top: 16px;
+      z-index: 100;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #0f172a;
+      color: white;
+      padding: 14px 24px;
+      border-radius: 12px;
+      margin-bottom: 32px;
+      box-shadow: 0 20px 25px -5px rgba(0,0,0,0.3);
+    }
+
+    .action-bar h1 {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: #38bdf8;
+      margin: 0;
+    }
+
+    .action-btn-group {
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.2s ease;
+    }
+
+    .btn-primary {
+      background: #0284c7;
+      color: white;
+    }
+    .btn-primary:hover {
+      background: #0369a1;
+    }
+
+    .btn-outline {
+      background: transparent;
+      color: #94a3b8;
+      border-color: #334155;
+    }
+    .btn-outline:hover {
+      background: #1e293b;
+      color: white;
+      border-color: #475569;
+    }
+
+    .btn-emerald {
+      background: #059669;
+      color: white;
+    }
+    .btn-emerald:hover {
+      background: #047857;
+    }
+
+    /* Document Header */
+    .doc-header {
+      border-bottom: 2px solid var(--primary);
+      padding-bottom: 24px;
+      margin-bottom: 32px;
+    }
+
+    .doc-badge {
+      display: inline-block;
+      background: #e0f2fe;
+      color: #0369a1;
+      padding: 4px 12px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    .doc-title {
+      font-size: 24px;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.25;
+      margin-bottom: 12px;
+    }
+
+    .doc-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      background: #f8fafc;
+      padding: 16px;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+      font-size: 11.5px;
+    }
+
+    .doc-meta-item strong {
+      display: block;
+      color: #64748b;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 2px;
+    }
+
+    /* Section Typography */
+    h2 {
+      font-size: 17px;
+      font-weight: 700;
+      color: #0f172a;
+      border-left: 4px solid var(--primary);
+      padding-left: 12px;
+      margin-top: 36px;
+      margin-bottom: 16px;
+    }
+
+    h3 {
+      font-size: 14px;
+      font-weight: 600;
+      color: #1e293b;
+      margin-top: 24px;
+      margin-bottom: 10px;
+    }
+
+    p {
+      margin-bottom: 14px;
+      color: #334155;
+    }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 18px 0 24px 0;
+      font-size: 12px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    th {
+      background: #f1f5f9;
+      color: #334155;
+      font-weight: 700;
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid #cbd5e1;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    td {
+      padding: 9px 12px;
+      border-bottom: 1px solid #e2e8f0;
+      color: #1e293b;
+      vertical-align: top;
+    }
+
+    tr:nth-child(even) td {
+      background: #f8fafc;
+    }
+
+    tr:hover td {
+      background: #f0f9ff;
+    }
+
+    code, pre {
+      font-family: 'JetBrains Mono', Consolas, Monaco, monospace;
+      font-size: 11.5px;
+    }
+
+    pre {
+      background: #090e17;
+      color: #38bdf8;
+      padding: 16px;
+      border-radius: 8px;
+      overflow-x: auto;
+      margin: 16px 0;
+      border: 1px solid #1e293b;
+    }
+
+    /* Phase Checklist Cards */
+    .phase-card {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 24px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+
+    .phase-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+    }
+
+    .phase-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #0284c7;
+    }
+
+    .phase-time {
+      font-size: 11px;
+      background: #e2e8f0;
+      color: #475569;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+
+    .step-item {
+      display: flex;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px dashed #e2e8f0;
+    }
+
+    .step-item:last-child {
+      border-bottom: none;
+    }
+
+    .step-checkbox {
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      border: 2px solid #94a3b8;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+
+    .step-content {
+      flex: 1;
+    }
+
+    .step-title {
+      font-weight: 600;
+      color: #0f172a;
+      margin-bottom: 2px;
+    }
+
+    .step-desc {
+      color: #475569;
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+
+    .step-meta {
+      display: flex;
+      gap: 16px;
+      font-size: 11px;
+      color: #0369a1;
+      background: #f0f9ff;
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+
+    /* Print Specific Rules */
+    @media print {
+      body {
+        background: white;
+        padding: 0;
+        font-size: 11px;
+      }
+      .action-bar {
+        display: none !important;
+      }
+      .doc-container {
+        padding: 0;
+        box-shadow: none;
+        border: none;
+        max-width: 100%;
+      }
+      h2 {
+        break-before: page;
+        margin-top: 20px;
+      }
+      .phase-card {
+        break-inside: avoid;
+      }
+      table {
+        break-inside: auto;
+      }
+      tr {
+        break-inside: avoid;
+        break-after: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="doc-container">
+    <!-- Floating Control Header for Browser View -->
+    <div class="action-bar">
+      <div>
+        <h1>ISHMIN MOTORS · AUTOMOTIVE HARDWARE SPECIFICATION</h1>
+        <span style="font-size: 11px; color: #94a3b8;">Document No: IM-EV-HBR-2026-004-R2 (AEC-Q100 / ISO 7637-2)</span>
+      </div>
+      <div class="action-btn-group">
+        <button class="btn btn-outline" onclick="window.print()">🖨️ Print / Save as PDF</button>
+        <button class="btn btn-primary" onclick="downloadMarkdown()">📄 Download .md File</button>
+        <button class="btn btn-emerald" onclick="downloadKiCadNetlist()">📦 KiCad Netlist</button>
+      </div>
+    </div>
+
+    <!-- Official Header -->
+    <div class="doc-header">
+      <div class="doc-badge">AEC-Q100 / IPC-A-610 Class 2 Automotive Specification</div>
+      <h1 class="doc-title">3-in-1 EV Cockpit System: Hardware Architecture, Wiring Pinouts & Factory Bring-Up Specification</h1>
+      <p style="color: #64748b; font-size: 13px;">
+        Comprehensive requirement specification for EMS/ODM manufacturing partners, hardware bring-up engineers, and quality assurance inspectors.
+      </p>
+
+      <div class="doc-meta-grid">
+        <div class="doc-meta-item">
+          <strong>Document ID</strong>
+          IM-EV-HBR-2026-004-R2
+        </div>
+        <div class="doc-meta-item">
+          <strong>Revision & Release</strong>
+          Rev 2.5 (Production Final)
+        </div>
+        <div class="doc-meta-item">
+          <strong>Core SoC & MCU</strong>
+          Unisoc UIS7862S + ESP32-S3
+        </div>
+        <div class="doc-meta-item">
+          <strong>Safety Standard</strong>
+          AIS-071 / ISO 7637-2 / ISO 16750-2
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <h2>1. Executive Summary & Statement of Work (SOW)</h2>
+    <p>
+      This document governs the full manufacturing, SMT assembly, circuit validation, and stage-by-stage hardware bring-up of the <strong>Ishmin Motors 3-in-1 EV Cockpit Computer</strong>. It decouples high-safety automotive functions (digital instrument cluster, telltales, CAN bus telemetry, independent audio chime) from consumer infotainment (Android 14/15 OS, Apple CarPlay, Android Auto, Wi-Fi 802.11ac, Bluetooth 5.0) on a single high-grade 6-layer automotive PCB.
+    </p>
+
+    <!-- Architecture ASCII Diagram -->
+    <h3>1.1 High-Level Interconnect Topology</h3>
+    <pre>
++---------------------------------------------------------------------------------------------------+
+|                               ISHMIN MOTORS 3-IN-1 AUTOMOTIVE COCKPIT                             |
+|                                                                                                   |
+|  +--------------------+        ISO 11898 Isolated        +-------------------------------------+  |
+|  | VEHICLE POWERTRAIN |  <===  CAN 2.0B (500 kbps)  ===> |       ITEM D: MICRO-VCU BRIDGE      |  |
+|  | - 72V/96V Battery  |        (TJA1051 + 120 Ohm)       |       - ESP32-S3 Dual-Core Xtensa   |  |
+|  | - Traction Inverter|                                  |       - Hardware Watchdog Supervisor|  |
+|  | - 12V Aux DC-DC    |                                  +------------------+------------------+  |
+|  +--------------------+                                                     |                     |
+|                                                              High-Speed USB | PWM Safety Chime    |
+|                                                                 CDC Stream  | (Decoupled Output)  |
+|                                                                   (&lt;5ms)    |                     |
+|                                                                             v                     |
+|  +-------------------------------------------------------+     +------------+------------------+  |
+|  |         ITEM A: PRIMARY IVI PROCESSING UNIT           |     |    ITEM C: SAFETY CHIME       |  |
+|  | - Unisoc UIS7862S Octa-Core (ARM A75 x 2 + A55 x 6)   |     |    - 85dB Piezoceramic Chime  |  |
+|  | - 4 GB LPDDR4X RAM + 64 GB eMMC 5.1 Storage           |     |    - AIS-071 Telltale Chime   |  |
+|  | - Android 14 / 15 Automotive OS                       |     |    - Operates during OS crash |  |
+|  | - Wi-Fi 802.11ac Dual-Band + Bluetooth 5.0            |     +-------------------------------+  |
+|  +------------+----------------------------+-------------+                                        |
+|               |                            |                                                      |
+|     MIPI-DSI  |                  HDMI 1.4b | Extended Video Pipe                                  |
+|   Video Link  |                 1080p60 Capable                                                   |
+|               v                            v                                                      |
+|  +------------+-------------+  +-----------+---------------------------------------------------+  |
+|  |   DISPLAY 0: 10.1" IVI   |  |            ITEM B: DEDICATED DIGITAL CLUSTER                  |  |
+|  | - 1280 x 720 Native IPS  |  | - 8.8" to 12.3" Ultra-Wide Bar IPS Panel (1920x720 / 1280x480) |  |
+|  | - Capacitive Multi-Touch |  | - Cold-Boot Telltale & Speedometer Readiness &lt; 4.5 Seconds     |  |
+|  | - Center Console Infotain|  | - Sunlight Readable (&gt;600 nits, Anti-Glare Optical Bond)       |  |
+|  +--------------------------+  +---------------------------------------------------------------+  |
++---------------------------------------------------------------------------------------------------+
+    </pre>
+
+    <!-- Section 2 -->
+    <h2>2. 6-Layer Automotive PCB Stackup Specification</h2>
+    <p>
+      The printed circuit board shall be manufactured in accordance with IPC-6012 Class 2 and IPC-A-610 Class 2 Automotive. Base material: Shengyi S1000-2M or ITEQ IT-180A High-Tg FR-4 (Tg &ge; 170&deg;C, CTI &ge; 600V). Total finished thickness: 1.6 mm &plusmn; 10%. Surface finish: ENIG (Electroless Nickel Immersion Gold).
+    </p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Layer #</th>
+          <th>Layer Name</th>
+          <th>Type</th>
+          <th>Thickness</th>
+          <th>Copper Wt</th>
+          <th>Material</th>
+          <th>Design Rules & Function</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>L1</strong></td>
+          <td><strong>L1_Top_Signal_RF</strong></td>
+          <td>COPPER</td>
+          <td>0.035 mm</td>
+          <td>1.0 oz (35 &micro;m)</td>
+          <td>ED Copper</td>
+          <td>High-speed diff pairs (HDMI 100&Omega;, USB 90&Omega;, LVDS), 50&Omega; RF microstrips, SMT pads</td>
+        </tr>
+        <tr>
+          <td>D1</td>
+          <td>Dielectric_Prepreg_1</td>
+          <td>DIELECTRIC</td>
+          <td>0.100 mm</td>
+          <td>&mdash;</td>
+          <td>Prepreg 2116</td>
+          <td>High-Tg FR-4 (Dk=4.2). Tight coupling to L2 GND for low EMI loop area</td>
+        </tr>
+        <tr>
+          <td><strong>L2</strong></td>
+          <td><strong>L2_GND_Plane</strong></td>
+          <td>COPPER</td>
+          <td>0.018 mm</td>
+          <td>0.5 oz (18 &micro;m)</td>
+          <td>Solid Copper</td>
+          <td>Continuous solid ground reference. Strictly zero splits under high-speed traces</td>
+        </tr>
+        <tr>
+          <td>D2</td>
+          <td>Dielectric_Core_1</td>
+          <td>CORE</td>
+          <td>0.200 mm</td>
+          <td>&mdash;</td>
+          <td>FR-4 Core (Dk=4.4)</td>
+          <td>Rigid core isolating ground plane from internal signal routing</td>
+        </tr>
+        <tr>
+          <td><strong>L3</strong></td>
+          <td><strong>L3_Inner_Signal_1</strong></td>
+          <td>COPPER</td>
+          <td>0.018 mm</td>
+          <td>0.5 oz (18 &micro;m)</td>
+          <td>ED Copper</td>
+          <td>Internal CAN bus lines, UART/SPI, I2C touch routing, general-purpose I/O</td>
+        </tr>
+        <tr>
+          <td>D3</td>
+          <td>Dielectric_Prepreg_2</td>
+          <td>DIELECTRIC</td>
+          <td>0.150 mm</td>
+          <td>&mdash;</td>
+          <td>Prepreg 7628</td>
+          <td>Prepreg isolating signal layer from power plane</td>
+        </tr>
+        <tr>
+          <td><strong>L4</strong></td>
+          <td><strong>L4_Power_Plane</strong></td>
+          <td>COPPER</td>
+          <td>0.035 mm</td>
+          <td>1.0 oz (35 &micro;m)</td>
+          <td>Split Plane</td>
+          <td>Power islands: +12V Clean, +5.0V Sys, +3.8V SoC VBAT, +3.3V Logic</td>
+        </tr>
+        <tr>
+          <td>D4</td>
+          <td>Dielectric_Core_2</td>
+          <td>CORE</td>
+          <td>0.200 mm</td>
+          <td>&mdash;</td>
+          <td>FR-4 Core</td>
+          <td>Rigid structural core isolating power plane from secondary ground plane</td>
+        </tr>
+        <tr>
+          <td><strong>L5</strong></td>
+          <td><strong>L5_GND_Shield</strong></td>
+          <td>COPPER</td>
+          <td>0.018 mm</td>
+          <td>0.5 oz (18 &micro;m)</td>
+          <td>Solid Copper</td>
+          <td>Secondary continuous ground reference plane providing stripline shielding</td>
+        </tr>
+        <tr>
+          <td>D5</td>
+          <td>Dielectric_Prepreg_3</td>
+          <td>DIELECTRIC</td>
+          <td>0.100 mm</td>
+          <td>&mdash;</td>
+          <td>Prepreg 2116</td>
+          <td>Prepreg isolating bottom layer from ground shield</td>
+        </tr>
+        <tr>
+          <td><strong>L6</strong></td>
+          <td><strong>L6_Bottom_Power_Thermal</strong></td>
+          <td>COPPER</td>
+          <td>0.035 mm</td>
+          <td>1.0 oz (35 &micro;m)</td>
+          <td>ED Copper</td>
+          <td>Thermal dissipation copper flood, buck regulator thermal relief, audio amp heat pad</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- Section 3 -->
+    <h2>3. Automotive Wiring Harness & Connector Pinouts</h2>
+
+    <h3>3.1 Connector J1: Main 16-Pin Sealed Automotive ISO Harness</h3>
+    <p><strong>Part Number:</strong> TE Connectivity 1-967616-1 (Mating Housing: 1-967624-1) &middot; Location: X=15mm, Y=90mm</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Pin</th>
+          <th>Signal Name</th>
+          <th>Type</th>
+          <th>Wire Gauge</th>
+          <th>Color</th>
+          <th>Function & Electrical Limits</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>1</td><td><strong>BATT_12V_PERM</strong></td><td>POWER</td><td>16 AWG</td><td>Yellow</td><td>Continuous +12V unswitched battery feed; fused at 15A</td></tr>
+        <tr><td>2</td><td><strong>ACC_IGNITION_IN</strong></td><td>POWER</td><td>18 AWG</td><td>Red</td><td>Switched +12V ignition sense; triggers system power sequencing</td></tr>
+        <tr><td>3</td><td><strong>CHASSIS_GND</strong></td><td>GROUND</td><td>16 AWG</td><td>Black</td><td>Primary vehicle chassis power ground return</td></tr>
+        <tr><td>4</td><td><strong>CAN_HIGH</strong></td><td>CAN_BUS</td><td>20 AWG TP</td><td>Yellow/Black</td><td>High-speed CAN 2.0B differential high (500 kbps, 120&Omega;)</td></tr>
+        <tr><td>5</td><td><strong>CAN_LOW</strong></td><td>CAN_BUS</td><td>20 AWG TP</td><td>Green/Black</td><td>High-speed CAN 2.0B differential low (500 kbps, 120&Omega;)</td></tr>
+        <tr><td>6</td><td><strong>REVERSE_GEAR_TRIG</strong></td><td>DIGITAL</td><td>20 AWG</td><td>Orange/White</td><td>+12V active-high trigger; hardware interrupt switches camera &lt;300ms</td></tr>
+        <tr><td>7</td><td><strong>ILLUMINATION_IN</strong></td><td>DIGITAL</td><td>20 AWG</td><td>Orange</td><td>+12V headlight sense line for night-mode display dimming</td></tr>
+        <tr><td>8</td><td><strong>SPEED_PULSE_IN</strong></td><td>DIGITAL</td><td>22 AWG</td><td>Pink</td><td>Wheel speed sensor (VSS) pulse for dead-reckoning navigation</td></tr>
+        <tr><td>9</td><td><strong>BRAKE_PEDAL_TRIG</strong></td><td>DIGITAL</td><td>20 AWG</td><td>Brown</td><td>Brake switch input for AIS-071 emergency braking telltale</td></tr>
+        <tr><td>10</td><td><strong>BUZZER_EXT_OUT</strong></td><td>AUDIO</td><td>20 AWG</td><td>Purple</td><td>Dedicated line driving external 85dB piezoceramic safety chime</td></tr>
+        <tr><td>11</td><td><strong>SPK_FL_POS</strong></td><td>AUDIO</td><td>18 AWG</td><td>White</td><td>Front Left Speaker positive output (+) from TDA7851L amplifier</td></tr>
+        <tr><td>12</td><td><strong>SPK_FL_NEG</strong></td><td>AUDIO</td><td>18 AWG</td><td>White/Black</td><td>Front Left Speaker negative output (-) from TDA7851L amplifier</td></tr>
+        <tr><td>13</td><td><strong>SPK_FR_POS</strong></td><td>AUDIO</td><td>18 AWG</td><td>Gray</td><td>Front Right Speaker positive output (+) from TDA7851L amplifier</td></tr>
+        <tr><td>14</td><td><strong>SPK_FR_NEG</strong></td><td>AUDIO</td><td>18 AWG</td><td>Gray/Black</td><td>Front Right Speaker negative output (-) from TDA7851L amplifier</td></tr>
+        <tr><td>15</td><td><strong>STEERING_SWC_KEY1</strong></td><td>ANALOG</td><td>22 AWG</td><td>Brown/Black</td><td>Resistive steering wheel control channel 1 (ADC voltage divider)</td></tr>
+        <tr><td>16</td><td><strong>STEERING_SWC_KEY2</strong></td><td>ANALOG</td><td>22 AWG</td><td>Brown/White</td><td>Resistive steering wheel control channel 2 (ADC voltage divider)</td></tr>
+      </tbody>
+    </table>
+
+    <h3>3.2 Connector J2: 20-Pin Auxiliary Video, Camera & USB Harness</h3>
+    <p><strong>Part Number:</strong> Molex Micro-Fit 3.0 Dual Row 43025-2000 &middot; Location: X=140mm, Y=90mm</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Pin</th>
+          <th>Signal Name</th>
+          <th>Type</th>
+          <th>Wire Spec</th>
+          <th>Function Description</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>1</td><td><strong>AHD_CAM_IN_POS</strong></td><td>VIDEO</td><td>RG-174 Coax</td><td>AHD 720p/1080p camera composite video center pin input</td></tr>
+        <tr><td>2</td><td><strong>AHD_CAM_GND</strong></td><td>GROUND</td><td>Shield Braid</td><td>Video ground return and coaxial outer shield</td></tr>
+        <tr><td>3</td><td><strong>CAM_PWR_12V_OUT</strong></td><td>POWER</td><td>20 AWG</td><td>Switched +12V power output (up to 1.0A) to power reverse camera</td></tr>
+        <tr><td>4</td><td><strong>USB_OTG_DP</strong></td><td>USB</td><td>24 AWG Shielded</td><td>USB 2.0 Host / Fastboot flash data plus (90&Omega; differential)</td></tr>
+        <tr><td>5</td><td><strong>USB_OTG_DM</strong></td><td>USB</td><td>24 AWG Shielded</td><td>USB 2.0 Host / Fastboot flash data minus (90&Omega; differential)</td></tr>
+        <tr><td>6</td><td><strong>USB_OTG_VBUS</strong></td><td>POWER</td><td>20 AWG</td><td>+5.0V VBUS power output (2.1A current-limited for phone charging)</td></tr>
+        <tr><td>7</td><td><strong>USB_OTG_GND</strong></td><td>GROUND</td><td>20 AWG</td><td>USB port ground return</td></tr>
+        <tr><td>8-10</td><td><strong>USB2_HOST</strong></td><td>USB</td><td>24 AWG Shielded</td><td>Secondary USB 2.0 port for dashcam / offline telemetry flash drive</td></tr>
+        <tr><td>11-14</td><td><strong>ESP_PROGRAMMING</strong></td><td>UART</td><td>26 AWG</td><td>ESP32-S3 Micro-VCU UART TX, RX, BOOT0, and RESET programming pins</td></tr>
+        <tr><td>15-16</td><td><strong>MIC_EXT</strong></td><td>AUDIO</td><td>24 AWG Shielded</td><td>Handsfree external microphone with 2.5V phantom bias</td></tr>
+        <tr><td>17-18</td><td><strong>LINE_OUT_SUB</strong></td><td>AUDIO</td><td>22 AWG</td><td>Subwoofer RCA line-level pre-amp output</td></tr>
+        <tr><td>19</td><td><strong>AMP_REMOTE_OUT</strong></td><td>DIGITAL</td><td>22 AWG</td><td>+12V switched remote turn-on trigger for external amplifier</td></tr>
+        <tr><td>20</td><td><strong>RESERVED_CAN2</strong></td><td>CAN_BUS</td><td>20 AWG TP</td><td>Reserved secondary vehicle body-CAN interface</td></tr>
+      </tbody>
+    </table>
+
+    <!-- Section 4 -->
+    <h2>4. Hardware Test Point (TP) Reference Matrix</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>TP #</th>
+          <th>Signal Name</th>
+          <th>Subsystem</th>
+          <th>PCB Location</th>
+          <th>Nominal Level</th>
+          <th>Tolerance</th>
+          <th>Max Ripple</th>
+          <th>Acceptance Criteria</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>TP1</strong></td><td>BATT_RAW_IN</td><td>POWER</td><td>X=12.5, Y=92.0</td><td>+12.0 V</td><td>9.0V to 16.0V</td><td>&lt;100 mVp-p</td><td>Must read 12.0V &plusmn; 0.2V on 12V bench supply</td></tr>
+        <tr><td><strong>TP2</strong></td><td>VCC_12V_CLEAN</td><td>POWER</td><td>X=24.0, Y=86.5</td><td>+11.8 V</td><td>&plusmn;0.3 V</td><td>&lt;50 mVp-p</td><td>Post P-MOS; voltage drop &le; 0.2V across Q1</td></tr>
+        <tr><td><strong>TP3</strong></td><td>VCC_5V0_SYS</td><td>POWER</td><td>X=42.0, Y=82.0</td><td>+5.05 V</td><td>&plusmn;2% (4.95V - 5.15V)</td><td>&lt;25 mVp-p</td><td>Primary MPQ4436 buck output; 400 kHz switching</td></tr>
+        <tr><td><strong>TP4</strong></td><td>VBAT_3V8_SOC</td><td>POWER</td><td>X=58.0, Y=70.0</td><td>+3.80 V</td><td>&plusmn;1.5% (3.74V - 3.86V)</td><td>&lt;20 mVp-p</td><td>Dedicated Unisoc PMIC input supply rail</td></tr>
+        <tr><td><strong>TP5</strong></td><td>VDD_3V3_MCU</td><td>POWER</td><td>X=82.0, Y=84.0</td><td>+3.30 V</td><td>&plusmn;1.5% (3.25V - 3.35V)</td><td>&lt;15 mVp-p</td><td>Micro-VCU & CAN transceiver logic supply</td></tr>
+        <tr><td><strong>TP6</strong></td><td>VDD_1V8_LPDDR</td><td>POWER</td><td>X=72.0, Y=52.0</td><td>+1.80 V</td><td>&plusmn;1.0% (1.78V - 1.82V)</td><td>&lt;10 mVp-p</td><td>LPDDR4X memory & eMMC 5.1 core rail</td></tr>
+        <tr><td><strong>TP7</strong></td><td>VDD_1V1_CORE</td><td>POWER</td><td>X=66.0, Y=44.0</td><td>+1.10 V</td><td>&plusmn;1.0% (1.08V - 1.12V)</td><td>&lt;10 mVp-p</td><td>Unisoc Octa-Core CPU supply rail</td></tr>
+        <tr><td><strong>TP8</strong></td><td>SYS_RESET_N</td><td>RESET</td><td>X=50.0, Y=62.0</td><td>+3.30 V</td><td>Logic High &gt; 2.8V</td><td>N/A</td><td>Active LOW reset; delay 80ms &plusmn; 20ms post 3.3V rise</td></tr>
+        <tr><td><strong>TP9</strong></td><td>XTAL_24M_OUT</td><td>CLOCK</td><td>X=60.0, Y=35.0</td><td>1.2 Vp-p</td><td>24.000 MHz &plusmn; 20 ppm</td><td>Sinusoidal</td><td>Clean sine wave without amplitude clipping</td></tr>
+        <tr><td><strong>TP10</strong></td><td>XTAL_40M_ESP</td><td>CLOCK</td><td>X=95.0, Y=78.0</td><td>1.8 Vp-p</td><td>40.000 MHz &plusmn; 10 ppm</td><td>Sinusoidal</td><td>Clean sine wave driving ESP32-S3</td></tr>
+        <tr><td><strong>TP11-12</strong></td><td>CAN_BUS_H/L</td><td>CAN</td><td>X=30.0, Y=76.0</td><td>2.5V Rec / Diff 2.0V Dom</td><td>&plusmn;0.2 V</td><td>Differential</td><td>Meets ISO 11898-2 differential specifications</td></tr>
+        <tr><td><strong>TP15</strong></td><td>ESP_CHIME_PWM</td><td>AUDIO</td><td>X=102.0, Y=74.0</td><td>3.3V Square</td><td>2.4 kHz &plusmn; 10%</td><td>50% Duty</td><td>Safety chime square wave driving Q3 buzzer (85dB)</td></tr>
+        <tr><td><strong>TP17</strong></td><td>HDMI_CLK_DIFF</td><td>VIDEO</td><td>X=150.0, Y=45.0</td><td>500 mVp-p</td><td>74.25 MHz (720p60)</td><td>Clean Eye Mask</td><td>Instrument cluster secondary video clock</td></tr>
+        <tr><td><strong>TP20</strong></td><td>REV_GEAR_SENSE</td><td>SENSE</td><td>X=128.0, Y=78.0</td><td>+12.0 V / 0.0 V</td><td>&gt;8.0V for Active</td><td>Debounced</td><td>Reverse trigger hardware sense input (&lt;300ms)</td></tr>
+      </tbody>
+    </table>
+
+    <!-- Section 5 -->
+    <h2>5. Stage-by-Stage Hardware Bring-Up Procedure & Checklist</h2>
+
+    <div class="phase-card">
+      <div class="phase-header">
+        <span class="phase-title">Phase 1: Unpowered Inspection & Cold Rail Impedance Checks</span>
+        <span class="phase-time">Est. 20 min</span>
+      </div>
+      <div class="step-item">
+        <input type="checkbox" class="step-checkbox">
+        <div class="step-content">
+          <div class="step-title">Step 1.1: BATT_12V Power Input Short-Circuit Check</div>
+          <div class="step-desc">Measure DC resistance between TP1 (BATT_RAW_IN) and GND. Must be &gt; 100 k&Omega;.</div>
+          <div class="step-meta"><span>Pass: R &gt; 50 k&Omega;</span> <span>Measured: ____________ k&Omega;</span></div>
+        </div>
+      </div>
+      <div class="step-item">
+        <input type="checkbox" class="step-checkbox">
+        <div class="step-content">
+          <div class="step-title">Step 1.2: +5.0V Buck Output Impedance Check</div>
+          <div class="step-desc">Measure DC resistance between TP3 (VCC_5V0_SYS) and Ground. Must be &gt; 1.0 k&Omega;.</div>
+          <div class="step-meta"><span>Pass: R &gt; 1.0 k&Omega;</span> <span>Measured: ____________ k&Omega;</span></div>
+        </div>
+      </div>
+      <div class="step-item">
+        <input type="checkbox" class="step-checkbox">
+        <div class="step-content">
+          <div class="step-title">Step 1.3: +3.8V SoC VBAT Rail Impedance Check</div>
+          <div class="step-desc">Measure DC resistance between TP4 (VBAT_3V8_SOC) and Ground. Must be &gt; 250 &Omega;.</div>
+          <div class="step-meta"><span>Pass: R &gt; 250 &Omega;</span> <span>Measured: ____________ &Omega;</span></div>
+        </div>
+      </div>
+      <div class="step-item">
+        <input type="checkbox" class="step-checkbox">
+        <div class="step-content">
+          <div class="step-title">Step 1.4: +1.8V Memory & +1.1V Core Rail Impedance Checks</div>
+          <div class="step-desc">Measure resistance on TP6 (+1.8V) and TP7 (+1.1V Core). +1.1V Core normally reads 15&Omega; to 50&Omega; (must not be 0.0&Omega; short).</div>
+          <div class="step-meta"><span>Pass: +1.8V &gt; 100&Omega;, +1.1V &gt; 10&Omega;</span> <span>Core: ____________ &Omega;</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="phase-card">
+      <div class="phase-header">
+        <span class="phase-title">Phase 2: Controlled Current-Limited Power-Up & DC Rail Sequencing</span>
+        <span class="phase-time">Est. 25 min</span>
+      </div>
+      <div class="step-item">
+        <input type="checkbox" class="step-checkbox">
+        <div class="step-content">
+          <div class="step-title">Step 2.1: Bench Power Supply Initial On (Smoke Test)</div>
+          <div class="step-desc">Set DC bench power supply to 12.0V with current limit clamped at 500mA. Apply power. Standby current must settle &lt; 180mA.</div>
+          <div class="step-meta"><span>Pass: Current &lt; 350mA; No thermal hot spots &gt; 45&deg;C</span> <span>Measured: ____________ mA</span></div>
+        </div>
+      </div>
+      <div class="step-item">
+        <input type="checkbox" class="step-checkbox">
+        <div class="step-content">
+          <div class="step-title">Step 2.2: Validate +5.0V System Rail Voltage & Ripple</div>
+          <div class="step-desc">Connect oscilloscope probe to TP3 (VCC_5V0_SYS). Verify 5.05V &plusmn; 0.10V and ripple &lt; 25 mVp-p.</div>
+          <div class="step-meta"><span>Pass: 4.95V &le; V &le; 5.15V, Ripple &lt; 40 mVp-p</span> <span>Measured: ____________ V</span></div>
+        </div>
+      </div>
+      <div class="step-item">
+        <input type="checkbox" class="step-checkbox">
+        <div class="step-content">
+          <div class="step-title">Step 2.3: Validate Power-On Reset Delay (TP8 SYS_RESET_N)</div>
+          <div class="step-desc">Observe TP8 reset line transition on scope. Must rise monotonically 80ms &plusmn; 20ms after +3.3V rail stabilizes.</div>
+          <div class="step-meta"><span>Pass: Delay between 50ms and 120ms</span> <span>Measured: ____________ ms</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="phase-card">
+      <div class="phase-header">
+        <span class="phase-title">Phase 4: Micro-VCU (ESP32-S3) Firmware & CAN 2.0B Validation</span>
+        <span class="phase-time">Est. 30 min</span>
+      </div>
+      <div class="step-item">
+        <input type="checkbox" class="step-checkbox">
+        <div class="step-content">
+          <div class="step-title">Step 4.1: Flash Micro-VCU Firmware via esptool.py</div>
+          <div class="step-desc">Connect UART adapter to J2 Pins 11-14. Pull ESP_BOOT0 to GND. Flash micro_vcu_bringup_v2.5.bin at 921600 baud.</div>
+          <div class="step-meta"><span>Pass: Console outputs '[MICRO-VCU-INIT] ISHMIN EV COCKPIT BRIDGE READY'</span> <span>Status: [ ] PASS</span></div>
+        </div>
+      </div>
+      <div class="step-item">
+        <input type="checkbox" class="step-checkbox">
+        <div class="step-content">
+          <div class="step-title">Step 4.2: CAN Bus Loopback & Frame Ingestion at 500 kbps</div>
+          <div class="step-desc">Transmit test CAN frames (IDs 0x100 and 0x104) from PCAN. Verify ACK bit and zero bus passive errors.</div>
+          <div class="step-meta"><span>Pass: Zero CAN error frames; bus load 12%</span> <span>Error Count: ____________</span></div>
+        </div>
+      </div>
+      <div class="step-item">
+        <input type="checkbox" class="step-checkbox">
+        <div class="step-content">
+          <div class="step-title">Step 4.3: Independent 85dB Safety Chime Buzzer Test</div>
+          <div class="step-desc">Trigger GPIO4 2.4 kHz PWM chime. Measure sound pressure level at 1.0 meter using sound meter.</div>
+          <div class="step-meta"><span>Pass: SPL &ge; 85 dB(A) @ 1.0 m</span> <span>Measured: ____________ dB(A)</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="phase-card">
+      <div class="phase-header">
+        <span class="phase-title">Phase 5 & 6: Android OS Flashing & Dual Display Validation</span>
+        <span class="phase-time">Est. 50 min</span>
+      </div>
+      <div class="step-item">
+        <input type="checkbox" class="step-checkbox">
+        <div class="step-content">
+          <div class="step-title">Step 5.1: Flash Android 14/15 Automotive OS Pac Image</div>
+          <div class="step-desc">Connect USB OTG to J2. Open Unisoc SPD ResearchDownload tool and flash Ishmin_Cockpit_Android14_AOSP_v2.5.pac.</div>
+          <div class="step-meta"><span>Pass: Green 'PASSED' banner in &lt; 180s</span> <span>Flash Time: ____________ s</span></div>
+        </div>
+      </div>
+      <div class="step-item">
+        <input type="checkbox" class="step-checkbox">
+        <div class="step-content">
+          <div class="step-title">Step 5.2: Fast-Boot Cluster Readiness Verification (&lt; 4.5 seconds)</div>
+          <div class="step-desc">Cold-power the board and measure time until secondary instrument cluster renders speedometer and telltales.</div>
+          <div class="step-meta"><span>Pass: Boot time &lt; 4.5 seconds</span> <span>Measured: ____________ s</span></div>
+        </div>
+      </div>
+      <div class="step-item">
+        <input type="checkbox" class="step-checkbox">
+        <div class="step-content">
+          <div class="step-title">Step 6.1: Reverse Camera Hardware Interrupt Latency (&lt; 300 ms)</div>
+          <div class="step-desc">Apply +12V to J1 Pin 6 (REVERSE_GEAR_TRIG). Measure time from rising edge to live video on 10.1" screen.</div>
+          <div class="step-meta"><span>Pass: Latency strictly &lt; 300 ms</span> <span>Measured: ____________ ms</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 6: Sign-off -->
+    <h2>6. Vendor Manufacturing & Bring-Up Sign-Off</h2>
+    <table style="margin-top: 16px;">
+      <thead>
+        <tr>
+          <th>Milestone</th>
+          <th>Deliverable</th>
+          <th>Vendor Sign-Off</th>
+          <th>Ishmin Motors Lead</th>
+          <th>Date</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>DFM Review</strong></td>
+          <td>Gerber review, 6-layer stackup validation, panelization</td>
+          <td>___________________________</td>
+          <td>___________________________</td>
+          <td>____/____/2026</td>
+        </tr>
+        <tr>
+          <td><strong>SMT Assembly</strong></td>
+          <td>5x Proto A board samples, AOI & X-ray inspection report</td>
+          <td>___________________________</td>
+          <td>___________________________</td>
+          <td>____/____/2026</td>
+        </tr>
+        <tr>
+          <td><strong>Phase 1-4 Bring-Up</strong></td>
+          <td>DC rails within &plusmn;1.5%, CAN 500k functional, 85dB chime pass</td>
+          <td>___________________________</td>
+          <td>___________________________</td>
+          <td>____/____/2026</td>
+        </tr>
+        <tr>
+          <td><strong>Phase 5-8 Functional</strong></td>
+          <td>Android 14/15 booted, dual-display 60fps, reverse camera &lt;300ms</td>
+          <td>___________________________</td>
+          <td>___________________________</td>
+          <td>____/____/2026</td>
+        </tr>
+        <tr>
+          <td><strong>ISO 7637-2 / Burn-In</strong></td>
+          <td>Pulse 1 & 2a immunity pass, 4-hour +65&deg;C thermal soak pass</td>
+          <td>___________________________</td>
+          <td>___________________________</td>
+          <td>____/____/2026</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div style="margin-top: 48px; padding: 20px; border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc; font-size: 11.5px;">
+      <p style="margin: 0; color: #475569;">
+        <strong>CONFIDENTIALITY & INTELLECTUAL PROPERTY NOTICE:</strong> This specification contains proprietary and trade secret technical information of Ishmin Motors Corp. Possession or receipt of this document does not convey any rights to reproduce or disclose its contents or to manufacture any product disclosed herein without specific written authorization.
+      </p>
+    </div>
+  </div>
+
+  <script>
+    function downloadMarkdown() {
+      const text = "# ISHMIN MOTORS EV COCKPIT — HARDWARE BRING-UP SPECIFICATION & VENDOR REQUIREMENT DOCUMENT\n**Document Control Number**: IM-EV-HBR-2026-004-R2  \n**Revision**: 2.5 (Automotive AEC-Q100 / IPC-A-610 Class 2)  \n**Date**: October 2026  \n**Classification**: Proprietary & Confidential — For Authorized Manufacturing & Bring-Up Partners Only  \n**Target Hardware Platform**: 3-in-1 Integrated Automotive Cockpit Computer (Unisoc UIS7862S + ESP32-S3 Micro-VCU + Dual Display Driver)\n\n---\n\n## 1. EXECUTIVE SUMMARY & STATEMENT OF WORK (SOW)\n\n### 1.1 Purpose\nThis specification defines the complete electrical, mechanical, assembly, test point, firmware flashing, and hardware bring-up requirements for the **Ishmin Motors 3-in-1 EV Cockpit System**. It is the formal binding handover specification for the Electronics Manufacturing Services (EMS) / Original Design Manufacturer (ODM) partner responsible for PCB fabrication, Surface Mount Technology (SMT) assembly, automated optical inspection (AOI), X-ray inspection, initial board bring-up, and functional factory acceptance testing (FAT).\n\n### 1.2 System Overview\nThe Ishmin Motors Cockpit Computer integrates three previously separate vehicle electronic control units (ECUs) onto a single high-reliability 6-layer automotive PCB:\n1. **Primary In-Vehicle Infotainment (IVI) Unit (Item A)**: High-performance Unisoc UIS7862S octa-core automotive SoC running Android 14/15 Automotive OS, driving a 10.1\" multi-touch IPS display (1280x720), dual-band Wi-Fi 802.11ac, Bluetooth 5.0, and wireless phone projection (Apple CarPlay & Android Auto).\n2. **Dedicated Instrument Cluster Driver (Item B)**: Independent ultra-wide bar-type digital cluster (1920x720 or 1280x480) driven via native HDMI 1.4b / LVDS video bridge with ultra-fast cold boot frame buffer (<4.5s) and guaranteed AIS-071 regulatory safety telltales.\n3. **Decoupled Micro-VCU & Safety Controller (Item C/D)**: Automotive-grade ESP32-S3 / STM32F4 dual-core microcontroller with galvanically isolated CAN 2.0B bus transceiver (500 kbps / 250 kbps, 120Ω termination), hardware watchdog, and an independent 85dB safety chime buzzer operating outside the Android OS stack.\n4. **Automotive Power & Transient Suppression (Item E)**: Direct 12V/24V nominal battery connection with comprehensive ISO 7637-2 pulse 1, 2a, 3a/b and ISO 16750-2 load dump protection.\n\n---\n\n## 2. SYSTEM ARCHITECTURE & 3-IN-1 HARDWARE INTERCONNECT\n\n```\n+---------------------------------------------------------------------------------------------------+\n|                               ISHMIN MOTORS 3-IN-1 AUTOMOTIVE COCKPIT                             |\n|                                                                                                   |\n|  +--------------------+        ISO 11898 Isolated        +-------------------------------------+  |\n|  | VEHICLE POWERTRAIN |  <===  CAN 2.0B (500 kbps)  ===> |       ITEM D: MICRO-VCU BRIDGE      |  |\n|  | - 72V/96V Battery  |        (TJA1051 + 120 Ohm)       |       - ESP32-S3 Dual-Core Xtensa   |  |\n|  | - Traction Inverter|                                  |       - Hardware Watchdog Supervisor|  |\n|  | - 12V Aux DC-DC    |                                  +------------------+------------------+  |\n|  +--------------------+                                                     |                     |\n|                                                              High-Speed USB | PWM Safety Chime    |\n|                                                                 CDC Stream  | (Decoupled Output)  |\n|                                                                   (<5ms)    |                     |\n|                                                                             v                     |\n|  +-------------------------------------------------------+     +------------+------------------+  |\n|  |         ITEM A: PRIMARY IVI PROCESSING UNIT           |     |    ITEM C: SAFETY CHIME       |  |\n|  | - Unisoc UIS7862S Octa-Core (ARM A75 x 2 + A55 x 6)   |     |    - 85dB Piezoceramic Chime  |  |\n|  | - 4 GB LPDDR4X RAM + 64 GB eMMC 5.1 Storage           |     |    - AIS-071 Telltale Chime   |  |\n|  | - Android 14 / 15 Automotive OS                       |     |    - Operates during OS crash |  |\n|  | - Wi-Fi 802.11ac Dual-Band + Bluetooth 5.0            |     +-------------------------------+  |\n|  +------------+----------------------------+-------------+                                        |\n|               |                            |                                                      |\n|     MIPI-DSI  |                  HDMI 1.4b | Extended Video Pipe                                  |\n|   Video Link  |                 1080p60 Capable                                                   |\n|               v                            v                                                      |\n|  +------------+-------------+  +-----------+---------------------------------------------------+  |\n|  |   DISPLAY 0: 10.1\" IVI   |  |            ITEM B: DEDICATED DIGITAL CLUSTER                  |  |\n|  | - 1280 x 720 Native IPS  |  | - 8.8\" to 12.3\" Ultra-Wide Bar IPS Panel (1920x720 / 1280x480) |  |\n|  | - Capacitive Multi-Touch |  | - Cold-Boot Telltale & Speedometer Readiness < 4.5 Seconds     |  |\n|  | - Center Console Infotain|  | - Sunlight Readable (>600 nits, Anti-Glare Optical Bond)       |  |\n|  +--------------------------+  +---------------------------------------------------------------+  |\n+---------------------------------------------------------------------------------------------------+\n```\n\n---\n\n## 3. 6-LAYER AUTOMOTIVE PCB FABRICATION SPECIFICATION\n\n| Layer # | Layer Name | Type | Thickness (mm) | Copper Weight | Material | Functional Description & Design Rules |\n|:---:|:---|:---:|:---:|:---:|:---|:---|\n| **L1** | **L1_Top_Signal_RF** | COPPER | 0.035 mm | 1.0 oz (35 µm) | ED Copper | High-speed differential pairs (LVDS, HDMI 100Ω, USB 90Ω), RF 50Ω coplanar waveguides, SMT component pads |\n| **D1** | Dielectric_Prepreg_1 | DIELECTRIC | 0.100 mm | — | Prepreg 2116 | High-Tg FR-4 (Tg ≥ 170°C, Dk = 4.2). Provides tightly coupled reference for L1 to L2 ground plane |\n| **L2** | **L2_GND_Plane** | COPPER | 0.018 mm | 0.5 oz (18 µm) | Solid Copper | Continuous, uninterrupted zero-impedance ground reference plane. Strictly NO splits under high-speed traces |\n| **D2** | Dielectric_Core_1 | CORE | 0.200 mm | — | FR-4 Core (Dk = 4.4)| Rigid structural core isolating L2 ground plane from internal signal routing |\n| **L3** | **L3_Inner_Signal_1**| COPPER | 0.018 mm | 0.5 oz (18 µm) | ED Copper | Internal CAN bus lines, UART diagnostic traces, SPI, I2C touch routing, general-purpose I/O |\n| **D3** | Dielectric_Prepreg_2 | DIELECTRIC | 0.150 mm | — | Prepreg 7628 | High-Tg Prepreg isolating internal signal routing from power plane |\n| **L4** | **L4_Power_Plane** | COPPER | 0.035 mm | 1.0 oz (35 µm) | Split Plane | Split power islands: +12V Filtered, +5.0V System, +3.8V SoC VBAT, +3.3V Logic. Star topology from power ICs |\n| **D4** | Dielectric_Core_2 | CORE | 0.200 mm | — | FR-4 Core (Dk = 4.4)| Rigid structural core isolating power plane from secondary ground plane |\n| **L5** | **L5_GND_Shield** | COPPER | 0.018 mm | 0.5 oz (18 µm) | Solid Copper | Secondary continuous ground plane providing stripline shielding for L3 and return paths for L4/L6 |\n| **D5** | Dielectric_Prepreg_3 | DIELECTRIC | 0.100 mm | — | Prepreg 2116 | High-Tg Prepreg isolating bottom layer from ground shield |\n| **L6** | **L6_Bottom_Power_Thermal** | COPPER | 0.035 mm | 1.0 oz (35 µm) | ED Copper | Thermal dissipation copper flood, DC-DC buck IC thermal relief vias, audio amplifier heat spreader pads |\n\n### 3.1 Fabrication Parameters\n- **Board Dimensions**: 180.0 mm (W) x 104.0 mm (H) x 1.6 mm (±10% total finished thickness). Fits standard automotive 2-DIN chassis.\n- **Base Laminate**: Shengyi S1000-2M or ITEQ IT-180A High-Tg FR-4 (Glass transition temperature Tg ≥ 170°C, Decomposition temperature Td ≥ 345°C, Comparative Tracking Index CTI ≥ 600V).\n- **Surface Finish**: Electroless Nickel Immersion Gold (ENIG) — Ni: 3.0–6.0 µm, Au: ≥ 0.05 µm.\n- **Minimum Trace / Space**: 0.10 mm / 0.10 mm (4 mil / 4 mil) for outer layers; 0.125 mm / 0.125 mm for inner layers.\n- **Controlled Impedance Requirements**:\n  - Single-Ended RF Traces: 50 Ω ± 7%\n  - HDMI TMDS Differential Pairs: 100 Ω ± 8%\n  - MIPI-DSI Differential Pairs: 100 Ω ± 8%\n  - USB 2.0 Differential Pairs: 90 Ω ± 8%\n  - CAN Bus Differential Pairs: 120 Ω ± 10%\n\n---\n\n## 4. AUTOMOTIVE WIRING HARNESS & CONNECTOR PINOUTS\n\n### 4.1 Connector J1: Main 16-Pin Automotive ISO/Quadlock Harness\n**Connector Part Number**: TE Connectivity 1-967616-1 (Mating Housing: 1-967624-1)  \n**Location**: Rear Board Edge, X=15mm, Y=90mm\n\n| Pin # | Signal Name | Type | Wire Spec | Wire Color | Functional Description & Electrical Limits |\n|:---:|:---|:---:|:---:|:---:|:---|\n| 1 | **BATT_12V_PERM** | POWER | 16 AWG (1.3 mm²) | Yellow | Continuous +12V battery feed; fused at 15A; ISO 7637-2 protected |\n| 2 | **ACC_IGNITION_IN**| POWER | 18 AWG (0.8 mm²) | Red | Switched +12V ignition sense; triggers system power sequencing |\n| 3 | **CHASSIS_GND** | GROUND | 16 AWG (1.3 mm²) | Black | Primary vehicle power ground return |\n| 4 | **CAN_HIGH** | CAN_BUS| 20 AWG Twisted Pair| Yellow/Black| High-speed CAN 2.0B differential high (500 kbps, 120Ω terminated)|\n| 5 | **CAN_LOW** | CAN_BUS| 20 AWG Twisted Pair| Green/Black | High-speed CAN 2.0B differential low (500 kbps, 120Ω terminated) |\n| 6 | **REVERSE_GEAR_TRIG**| DIGITAL | 20 AWG (0.5 mm²) | Orange/White| +12V active-high trigger; hardware interrupt switches camera in <300ms |\n| 7 | **ILLUMINATION_IN** | DIGITAL | 20 AWG (0.5 mm²) | Orange | +12V headlights active signal for night-mode display dimming |\n| 8 | **SPEED_PULSE_IN** | DIGITAL | 22 AWG (0.35 mm²) | Pink | Vehicle speed sensor (VSS) square-wave pulse for dead-reckoning |\n| 9 | **BRAKE_PEDAL_TRIG**| DIGITAL | 20 AWG (0.5 mm²) | Brown | Foot-brake switch signal for AIS-071 emergency brake indicator |\n| 10| **BUZZER_EXT_OUT** | AUDIO | 20 AWG (0.5 mm²) | Purple | Dedicated line driving external 85dB piezoceramic safety chime |\n| 11| **SPK_FL_POS** | AUDIO | 18 AWG (0.8 mm²) | White | Front-Left Speaker positive output from TDA7851L amplifier |\n| 12| **SPK_FL_NEG** | AUDIO | 18 AWG (0.8 mm²) | White/Black | Front-Left Speaker negative output from TDA7851L amplifier |\n| 13| **SPK_FR_POS** | AUDIO | 18 AWG (0.8 mm²) | Gray | Front-Right Speaker positive output from TDA7851L amplifier |\n| 14| **SPK_FR_NEG** | AUDIO | 18 AWG (0.8 mm²) | Gray/Black | Front-Right Speaker negative output from TDA7851L amplifier |\n| 15| **STEERING_SWC_KEY1**| ANALOG | 22 AWG (0.35 mm²) | Brown/Black | Resistive steering wheel control channel 1 (ADC voltage divider)|\n| 16| **STEERING_SWC_KEY2**| ANALOG | 22 AWG (0.35 mm²) | Brown/White | Resistive steering wheel control channel 2 (ADC voltage divider)|\n\n### 4.2 Connector J2: 20-Pin Auxiliary Video, Camera & USB Harness\n**Connector Part Number**: Molex Micro-Fit 3.0 Dual Row 43025-2000 (Mating Pins: 43030-0001)  \n**Location**: Rear Board Edge, X=140mm, Y=90mm\n\n| Pin # | Signal Name | Type | Wire Spec | Function Description |\n|:---:|:---|:---:|:---:|:---|\n| 1 | **AHD_CAM_IN_POS** | VIDEO | RG-174 75Ω Coax | AHD 720p/1080p composite video center pin input |\n| 2 | **AHD_CAM_GND** | GROUND| RG-174 Shield | Video reference ground and coaxial shield |\n| 3 | **CAM_PWR_12V_OUT**| POWER | 20 AWG | Switched +12V power output (up to 1.0A) to power reverse camera |\n| 4 | **USB_OTG_DP** | USB | 24 AWG Shielded Pair| USB 2.0 Host / Fastboot flash data plus (90Ω differential) |\n| 5 | **USB_OTG_DM** | USB | 24 AWG Shielded Pair| USB 2.0 Host / Fastboot flash data minus (90Ω differential)|\n| 6 | **USB_OTG_VBUS** | POWER | 20 AWG | +5.0V VBUS power output (2.1A current limited for phone charging)|\n| 7 | **USB_OTG_GND** | GROUND| 20 AWG | USB port ground return |\n| 8 | **USB2_HOST_DP** | USB | 24 AWG Shielded Pair| Secondary USB 2.0 port data plus (for telematics flash drive) |\n| 9 | **USB2_HOST_DM** | USB | 24 AWG Shielded Pair| Secondary USB 2.0 port data minus |\n| 10| **USB2_HOST_VBUS** | POWER | 20 AWG | +5.0V USB2 VBUS power output (1.0A current limited) |\n| 11| **ESP_UART_TXD** | UART | 26 AWG | Micro-VCU diagnostic console TX (115200 baud, 3.3V logic) |\n| 12| **ESP_UART_RXD** | UART | 26 AWG | Micro-VCU diagnostic console RX (115200 baud, 3.3V logic) |\n| 13| **ESP_BOOT0_PROG**| DIGITAL | 26 AWG | Micro-VCU bootstrap pin (pull LOW to enter UART flash mode) |\n| 14| **ESP_RESET_N** | DIGITAL | 26 AWG | Micro-VCU hardware reset input (active LOW with pull-up) |\n| 15| **MIC_EXT_POS** | AUDIO | 24 AWG Shielded Core| Handsfree microphone positive audio input (2.5V phantom bias)|\n| 16| **MIC_EXT_NEG** | GROUND| 24 AWG Shield Return| Microphone audio ground shield return |\n| 17| **LINE_OUT_SUB_POS**| AUDIO | 22 AWG | Subwoofer pre-amp line out positive |\n| 18| **LINE_OUT_SUB_GND**| GROUND| 22 AWG | Subwoofer audio signal ground |\n| 19| **AMP_REMOTE_OUT** | DIGITAL | 22 AWG | +12V switched remote turn-on trigger for external power amp |\n| 20| **RESERVED_CAN2_H** | CAN_BUS| 20 AWG Twisted Pair| Reserved secondary body-network CAN interface |\n\n### 4.3 Connector J3: Secondary Instrument Cluster HDMI Video Output\n**Connector Part Number**: Amphenol 10029449-001RLF (Standard Type-A HDMI 1.4b Female, Gold Plated)  \n**Location**: Right Board Edge, X=175mm, Y=45mm  \n- Pins 1, 3: TMDS Data 2 (+/-) (Red Channel)\n- Pins 4, 6: TMDS Data 1 (+/-) (Green Channel)\n- Pins 7, 9: TMDS Data 0 (+/-) (Blue Channel)\n- Pins 10, 12: TMDS Clock (+/-) (74.25 MHz for 720p60 / 148.5 MHz for 1080p60)\n- Pin 15, 16: DDC SCL / SDA (I2C EDID query channel)\n- Pin 18: +5.0V Current-Limited Display Power (500mA)\n- Pin 19: Hot Plug Detect (HPD) active high input\n\n---\n\n## 5. HARDWARE TEST POINT (TP) REFERENCE MATRIX\n\n| TP # | Signal Name | Subsystem | PCB Location | Nominal Level | Tolerance | Max Ripple | Measurement Tool | Acceptance Pass/Fail Criteria |\n|:---:|:---|:---:|:---:|:---:|:---:|:---:|:---:|:---|\n| **TP1** | BATT_RAW_IN | POWER | X=12.5, Y=92.0 | +12.0 V | 9.0V to 16.0V | < 100 mVp-p | DC Voltmeter | Must measure 12.0V ± 0.2V on 12V bench supply |\n| **TP2** | VCC_12V_CLEAN | POWER | X=24.0, Y=86.5 | +11.8 V | ± 0.3 V | < 50 mVp-p | Oscilloscope | Post reverse-polarity P-MOS; drops ≤ 0.2V across Q1 |\n| **TP3** | VCC_5V0_SYS | POWER | X=42.0, Y=82.0 | +5.05 V | ± 2% (4.95V - 5.15V) | < 25 mVp-p | Oscilloscope | Primary MPQ4436 buck output; switching freq 400 kHz |\n| **TP4** | VBAT_3V8_SOC | POWER | X=58.0, Y=70.0 | +3.80 V | ± 1.5% (3.74V - 3.86V)| < 20 mVp-p | Oscilloscope | Dedicated Unisoc PMIC input supply rail |\n| **TP5** | VDD_3V3_MCU | POWER | X=82.0, Y=84.0 | +3.30 V | ± 1.5% (3.25V - 3.35V)| < 15 mVp-p | Oscilloscope | Micro-VCU & CAN transceiver logic supply |\n| **TP6** | VDD_1V8_LPDDR | POWER | X=72.0, Y=52.0 | +1.80 V | ± 1.0% (1.78V - 1.82V)| < 10 mVp-p | Oscilloscope | LPDDR4X memory & eMMC 5.1 core rail |\n| **TP7** | VDD_1V1_CORE | POWER | X=66.0, Y=44.0 | +1.10 V | ± 1.0% (1.08V - 1.12V)| < 10 mVp-p | Oscilloscope | Unisoc Octa-Core CPU supply rail |\n| **TP8** | SYS_RESET_N | RESET | X=50.0, Y=62.0 | +3.30 V | Logic High > 2.8V | N/A | Oscilloscope | Active LOW reset; delay 80ms ± 20ms post 3.3V rise |\n| **TP9** | XTAL_24M_OUT | CLOCK | X=60.0, Y=35.0 | 1.2 Vp-p | 24.000 MHz ± 20 ppm | Sinusoidal | High-Z Scope Probe| Clean sine wave without amplitude clipping |\n| **TP10**| XTAL_40M_ESP | CLOCK | X=95.0, Y=78.0 | 1.8 Vp-p | 40.000 MHz ± 10 ppm | Sinusoidal | High-Z Scope Probe| Clean sine wave driving ESP32-S3 |\n| **TP11**| CAN_BUS_H | CAN | X=30.0, Y=76.0 | 2.5V Rec / 3.5V Dom| ± 0.2 V | Differential | Oscilloscope | Meets ISO 11898-2 differential specifications |\n| **TP12**| CAN_BUS_L | CAN | X=30.0, Y=72.0 | 2.5V Rec / 1.5V Dom| ± 0.2 V | Differential | Oscilloscope | Meets ISO 11898-2 differential specifications |\n| **TP13**| CAN_TXD_MCU | CAN | X=88.0, Y=80.0 | 3.3V TTL | 0V to 3.3V | Rise < 5ns | Logic Analyzer | Micro-VCU TWAI CAN transmit pin |\n| **TP14**| CAN_RXD_MCU | CAN | X=88.0, Y=82.0 | 3.3V TTL | 0V to 3.3V | Fall < 5ns | Logic Analyzer | Micro-VCU TWAI CAN receive pin |\n| **TP15**| ESP_CHIME_PWM | AUDIO | X=102.0, Y=74.0 | 3.3V Square | 2.4 kHz ± 10% | 50% Duty | Oscilloscope | Safety chime square wave driving Q3 buzzer |\n| **TP16**| USB_CDC_DP | COMM | X=76.0, Y=65.0 | 3.3V Diff | Eye Diagram | USB 2.0 Spec | High-Speed Scope | Micro-VCU to Android USB telemetry stream |\n| **TP17**| HDMI_CLK_DIFF| VIDEO | X=150.0, Y=45.0 | 500 mVp-p | 74.25 MHz (720p60) | Clean Eye Mask| Differential Probe| Instrument cluster video clock |\n| **TP18**| MIPI_CLK_DIFF| VIDEO | X=115.0, Y=25.0 | 200 mVp-p | 480 Mbps/lane | D-PHY Spec | Differential Probe| 10.1\" IVI touchscreen MIPI D-PHY clock |\n| **TP19**| AHD_VIN | VIDEO | X=135.0, Y=85.0 | 1.0 Vp-p (75Ω) | ± 0.1 V | AHD Carrier | Oscilloscope | Reverse camera composite video input |\n| **TP20**| REV_GEAR_SENSE| SENSE | X=128.0, Y=78.0 | +12.0 V / 0.0 V | > 8.0V for Active | Debounced | DC Voltmeter | Reverse trigger hardware sense input |\n| **TP21**| AMP_MUTE_N | AUDIO | X=160.0, Y=15.0 | +3.30 V | Logic High | N/A | DC Voltmeter | TDA7851L amplifier unmuted state |\n| **TP22**| WIFI_RF_ANT1 | RF | X=165.0, Y=85.0 | 50Ω Coaxial | 2.4G & 5.0G Bands | Return Loss < -10dB| Spectrum Analyzer| Wi-Fi 802.11ac / Bluetooth antenna port 1 |\n| **TP23**| GPS_LNA_RF_IN| RF | X=165.0, Y=70.0 | +3.3V Phantom | 1575.42 MHz | Noise Fig < 2.0dB | Spectrum Analyzer| GNSS antenna port with 3.3V bias |\n| **TP24**| EMMC_CLK | FLASH | X=68.0, Y=58.0 | 1.8V Square | 200 MHz (HS400) | Jitter < 1ns | High-Speed Scope | 64GB eMMC storage interface clock |\n| **TP25**| WATCHDOG_KICK| SAFETY | X=84.0, Y=72.0 | 3.3V Pulse | 1.0 Hz periodic | 100ms Pulse | Oscilloscope | Hardware supervisor watchdog strobe |\n\n---\n\n## 6. PHASE-BY-PHASE HARDWARE BRING-UP CHECKLIST\n\n### Phase 1: Unpowered Inspection & Cold Rail Impedance Checks\n- [ ] **Step 1.1**: Measure resistance between TP1 (BATT_RAW_IN) and GND. Must be > 100 kΩ. (Measured: ________ kΩ)\n- [ ] **Step 1.2**: Measure resistance between TP3 (+5.0V) and GND. Must be > 1.0 kΩ. (Measured: ________ kΩ)\n- [ ] **Step 1.3**: Measure resistance between TP4 (+3.8V SoC) and GND. Must be > 250 Ω. (Measured: ________ Ω)\n- [ ] **Step 1.4**: Measure resistance between TP5 (+3.3V MCU) and GND. Must be > 800 Ω. (Measured: ________ Ω)\n- [ ] **Step 1.5**: Measure resistance between TP6 (+1.8V) and GND. Must be > 100 Ω. (Measured: ________ Ω)\n- [ ] **Step 1.6**: Measure resistance between TP7 (+1.1V Core) and GND. Must be > 10 Ω. (Measured: ________ Ω)\n- [ ] **Step 1.7**: Confirm zero solder bridges under stereo microscope across QFN and BGA footprints.\n\n### Phase 2: Controlled Current-Limited Power-Up & DC Rail Sequencing\n- [ ] **Step 2.1**: Set DC bench power supply to 12.0V with current limit clamped at 500mA. Apply power.\n- [ ] **Step 2.2**: Verify quiescent current settles between 80mA and 180mA prior to OS boot. (Measured: ________ mA)\n- [ ] **Step 2.3**: Verify TP3 (+5.0V System Rail) = 5.05V ± 0.10V, ripple < 25 mVp-p. (Measured: ________ V)\n- [ ] **Step 2.4**: Verify TP4 (+3.8V SoC Rail) = 3.80V ± 0.05V, ripple < 20 mVp-p. (Measured: ________ V)\n- [ ] **Step 2.5**: Verify TP5 (+3.3V MCU Rail) = 3.30V ± 0.05V, ripple < 15 mVp-p. (Measured: ________ V)\n- [ ] **Step 2.6**: Verify Power-On Reset line TP8 (SYS_RESET_N) rises to 3.3V with 80ms ± 20ms delay. (Measured: ________ ms)\n- [ ] **Step 2.7**: Scan board with FLIR thermal camera. Confirm no component exceeds 45°C in standby.\n\n### Phase 3: Clock Generation & System Oscillators Bring-Up\n- [ ] **Step 3.1**: Measure TP9 (24.000 MHz SoC Crystal). Frequency must be 24.000 MHz ± 20 ppm. (Measured: ________ MHz)\n- [ ] **Step 3.2**: Measure TP10 (40.000 MHz ESP32-S3 Crystal). Frequency must be 40.000 MHz ± 10 ppm. (Measured: ________ MHz)\n- [ ] **Step 3.3**: Measure 32.768 kHz RTC Sleep Crystal. Frequency must be 32.768 kHz ± 20 ppm. (Measured: ________ kHz)\n\n### Phase 4: Micro-VCU (ESP32-S3) Firmware Flashing & CAN 2.0B Bring-Up\n- [ ] **Step 4.1**: Connect USB-to-UART adapter to J2 Pins 11-14. Pull ESP_BOOT0 to GND. Flash `micro_vcu_bringup_v2.5.bin`.\n- [ ] **Step 4.2**: Verify console output at 115200 baud prints: `[MICRO-VCU-INIT] ISHMIN EV COCKPIT BRIDGE READY`.\n- [ ] **Step 4.3**: Connect PCAN tool across J1 Pins 4 & 5. Measure CAN bus resistance with power OFF = 60.0 Ω ± 2.0 Ω. (Measured: ________ Ω)\n- [ ] **Step 4.4**: Transmit test CAN frames (IDs 0x100 and 0x104) at 500 kbps. Verify zero frame errors and ACK generation.\n- [ ] **Step 4.5**: Trigger GPIO4 safety chime. Confirm 85 dB SPL @ 1.0 meter sound level on piezoceramic buzzer. (Measured: ________ dB)\n\n### Phase 5: Primary SoC (Unisoc UIS7862S) Flashing & Android Fastboot\n- [ ] **Step 5.1**: Connect USB OTG cable to J2 Pins 4-7. Confirm enumeration of Unisoc VCOM Port (VID: 1782, PID: 4d00).\n- [ ] **Step 5.2**: Flash `Ishmin_Cockpit_Android14_AOSP_v2.5.pac` using SPD ResearchDownload tool. Confirm 100% write verify.\n- [ ] **Step 5.3**: Reboot board. Monitor ADB over USB. Confirm `adb devices` responds within 18 seconds cold boot.\n- [ ] **Step 5.4**: Confirm warm-boot readiness in < 4.5 seconds for instant telltale and gauge rendering. (Measured: ________ s)\n\n### Phase 6: Dual-Display Interfaces (10.1\" IVI Touch + HDMI Cluster Panel)\n- [ ] **Step 6.1**: Verify 10.1\" MIPI-DSI panel initializes at 1280x720 native resolution with backlight > 500 nits.\n- [ ] **Step 6.2**: Test 5-point capacitive multi-touch across all four screen quadrants. Confirm latency < 15ms.\n- [ ] **Step 6.3**: Connect secondary cluster to J3 HDMI port. Verify 1920x720 @ 60Hz secondary display activates without tearing.\n- [ ] **Step 6.4**: Verify AIS-071 regulatory telltale icons (Brake, Seatbelt, High Beam, Warning triangle) render accurately.\n\n### Phase 7: AHD Reverse Camera & High-Power Audio Amplifier Bring-Up\n- [ ] **Step 7.1**: Apply +12V to J1 Pin 6 (REVERSE_GEAR_TRIG). Measure time to live camera feed. Must be < 300 ms. (Measured: ________ ms)\n- [ ] **Step 7.2**: Verify dynamic trajectory lines and camera video SNR > 48 dB with no horizontal rolling noise.\n- [ ] **Step 7.3**: Play 1.0 kHz reference audio tone through TDA7851L amplifier into 4Ω dummy load. Verify clean 45W/channel output.\n\n### Phase 8: RF Wireless (Wi-Fi 802.11ac, Bluetooth 5.0, GNSS Navigation)\n- [ ] **Step 8.1**: Measure conducted Wi-Fi TX power: +17 dBm ± 1.5 dB @ 2.4GHz; +14 dBm ± 1.5 dB @ 5GHz. (Measured: ________ dBm)\n- [ ] **Step 8.2**: Pair smartphone and verify Apple CarPlay & Android Auto 5GHz wireless projection session stability.\n- [ ] **Step 8.3**: Connect active GNSS antenna. Confirm Cold Start TTFF < 35 seconds and tracks ≥ 12 satellites. (Measured: ________ s)\n\n### Phase 9: ISO 7637-2 / ISO 16750-2 Automotive Reliability & 4-Hour Burn-In\n- [ ] **Step 9.1**: Inject ISO 7637-2 Pulse 1 (-100V) and Pulse 2a (+50V). Confirm Class A continuous operation without reboot.\n- [ ] **Step 9.2**: Inject ISO 16750-2 Suppressed Load Dump (+35V, 400ms). Confirm zero component damage or reset.\n- [ ] **Step 9.3**: Run 4-hour thermal soak at +65°C ambient under full graphics and audio load. Confirm SoC temp < 85°C. (Peak: ________ °C)\n\n---\n\n## 7. CRITICAL COMPONENT BILL OF MATERIALS (BOM) & SECOND-SOURCE MATRIX\n\n| Ref Des | Description | Manufacturer Part Number (MPN) | Manufacturer | Package / Footprint | AEC-Q Qualification | Second-Source Alternative |\n|:---|:---|:---|:---|:---|:---:|:---|\n| **U1** | 8A 45V Synchronous Step-Down Converter | MPQ4436GRE-AEC1-Z | Monolithic Power Systems (MPS) | QFN-20 (4x4 mm) | AEC-Q100 Grade 1 | TI TPS548B22 / ADI LTM4644 |\n| **U2** | 4A 36V Synchronous Step-Down (3.8V SoC) | MPQ4430GRE-AEC1-Z | Monolithic Power Systems (MPS) | QFN-16 (3x3 mm) | AEC-Q100 Grade 1 | TI LMR33630AQRNXRQ1 |\n| **U3** | Primary Octa-Core Automotive SoC | Unisoc UIS7862S / UIS7870 | UNISOC Technologies | FCBGA-654 (15x15 mm)| Automotive Grade 2 | UIS7870 (Pin-Compatible Octa-Core) |\n| **U4** | High-Speed Galvanically Isolated CAN PHY | TJA1051T/3 / ADuM1201 | NXP Semiconductors / ADI | SOIC-8 (150 mil) | AEC-Q100 Grade 1 | TI TCAN1042V / Infineon TLE9251V |\n| **U5** | Dual-Core 240MHz Wireless Micro-VCU | ESP32-S3-WROOM-1-N16R8 | Espressif Systems | SMD Module (18x25.5 mm)| Industrial (-40°C to +105°C)| STM32F413RHT6 (Automotive) |\n| **U6** | Automotive Microprocessor Supervisory IC | TPS3823-33QDBVRQ1 | Texas Instruments | SOT-23-5 | AEC-Q100 Grade 1 | Maxim MAX6381XR31D3+T |\n| **U7** | 4 x 50W MOSFET Quad Bridge Audio Amp | TDA7851L | STMicroelectronics | Flexiwatt-25 | Automotive Grade 1 | ST TDA7850 / Toshiba TCB001HQ |\n| **U8** | WLED White LED Backlight Step-Up Driver | MPQ3326GRE-AEC1-Z | Monolithic Power Systems (MPS) | QFN-24 (4x4 mm) | AEC-Q100 Grade 1 | TI LP8860-Q1 |\n| **D1** | 5000W Bidirectional TVS Clamping Diode | 5.0SMDJ36CA | Littelfuse | DO-214AB (SMC) | AEC-Q101 | Vishay SM5S36A |\n| **Q1** | 40V 50A P-Channel Reverse Protection FET | AOD4184A | Alpha & Omega Semiconductor | TO-252 (DPAK) | AEC-Q101 | Infineon IPD50P04P4-13 |\n| **Q3** | 60V 300mA N-Channel Safety Buzzer FET | BSS138BK-TP | Micro Commercial Components | SOT-23-3 | AEC-Q101 | ON Semi 2N7002K |\n| **BZ1** | 85dB Automotive 2.4kHz Piezoceramic Chime| PKM22EPPH4007-B0 | Murata Manufacturing | Radial Pin (22mm Dia)| AEC-Q200 | CUI Devices CMT-2207-85T |\n| **J1** | 16-Pin Sealed Automotive Power & CAN Plug | 1-967616-1 | TE Connectivity | 16-Way MCP 2.8/1.5 | Automotive Grade | Yazaki 7283-8854-30 |\n| **J2** | 20-Pin Micro-Fit Dual-Row Video/USB Plug | 43025-2000 | Molex | Dual Row 3.0mm Pitch | UL94V-0 / Automotive | Amphenol Minitek 10044403 |\n| **J3** | HDMI 1.4b Female Gold-Plated SMT Socket | 10029449-001RLF | Amphenol ICC | SMT Right-Angle | Automotive Grade | Molex 47151-0001 |\n\n---\n\n## 8. MANUFACTURING VENDOR SIGN-OFF & ACCEPTANCE SHEET\n\n| Milestone | Deliverable Specification | Target Date | Vendor Engineer Signature | Ishmin Motors Lead Signature | Status |\n|:---|:---|:---:|:---:|:---:|:---:|\n| **M1: DFM / DFA Review** | PCB layout Gerber files, panelization scheme, stencil aperture review, stackup validation | Day T + 5 | ________________________ | ________________________ | [ ] PENDING |\n| **M2: SMT Assembly (5x Proto A)**| 5 complete board assemblies, AOI report, X-ray inspection of UIS7862S BGA & eMMC | Day T + 15 | ________________________ | ________________________ | [ ] PENDING |\n| **M3: Phase 1-3 Power Bring-Up** | Cold rail impedance verification, 12V current consumption < 180mA, all DC rails ±1.5% | Day T + 18 | ________________________ | ________________________ | [ ] PENDING |\n| **M4: Micro-VCU & CAN Validation**| ESP32-S3 firmware flashed, 500 kbps CAN loopback, 85dB safety buzzer test passed | Day T + 21 | ________________________ | ________________________ | [ ] PENDING |\n| **M5: Android OS & Dual Display** | Android 14/15 booted, MIPI 10.1\" touch responsive, secondary cluster HDMI 1920x720 active | Day T + 25 | ________________________ | ________________________ | [ ] PENDING |\n| **M6: AHD Video & ISO 7637-2** | Reverse camera latency < 300ms, ISO 7637-2 pulse 1 & 2a immunity pass, 4h burn-in pass | Day T + 28 | ________________________ | ________________________ | [ ] PENDING |\n| **M7: Final Handover & Sign-Off** | Initial Sample Inspection Report (ISIR), golden sample delivery, release to pilot build | Day T + 30 | ________________________ | ________________________ | [ ] PENDING |\n\n**Approved By (Ishmin Motors VP of Hardware Engineering)**: _____________________________________  \n**Date**: ________________________  \n**Approved By (Manufacturing Partner Director of Engineering)**: ________________________________  \n**Date**: ________________________\n";
+      const blob = new Blob([text], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Ishmin_Motors_EV_Cockpit_Hardware_BringUp_Specification.md';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function downloadKiCadNetlist() {
+      const kicadText = "(export (version D)\n  (design\n    (source \"Ishmin_EV_Cockpit_3in1_Mainboard.kicad_sch\")\n    (date \"2026-10-24T09:51:26.212Z\")\n    (tool \"Ishmin Automotive EDA Generator v2.5\")\n    (company \"Ishmin Motors Pvt Ltd\")\n    (project \"RFQ-IMPL-AUTO-2026-004-R2 Decoupled Cockpit\")\n  )\n  (components\n    (comp (ref \"D1\")\n      (value \"SMCJ28A\")\n      (footprint \"DO-214AB (SMC)\")\n      (fields\n        (field (name \"MPN\") \"SMCJ28A-Q (Littelfuse Automotive)\")\n        (field (name \"Subsystem\") \"POWER\")\n        (field (name \"Description\") \"Unidirectional Automotive TVS Diode, 1500W Clamping, ISO 7637-2 Pulse 5a/5b Load Dump Protection\")\n        (field (name \"Position_X\") \"15mm\")\n        (field (name \"Position_Y\") \"20mm\")\n      )\n    )\n    (comp (ref \"Q1\")\n      (value \"SQM40041EL\")\n      (footprint \"D2PAK (TO-263)\")\n      (fields\n        (field (name \"MPN\") \"SQM40041EL-GE3 (Vishay Automotive)\")\n        (field (name \"Subsystem\") \"POWER\")\n        (field (name \"Description\") \"P-Channel Power MOSFET -40V -120A, Ultra-Low Rds(on) 4mΩ, Reverse-Battery Polarity Protection\")\n        (field (name \"Position_X\") \"28mm\")\n        (field (name \"Position_Y\") \"22mm\")\n      )\n    )\n    (comp (ref \"L1\")\n      (value \"100uH / 5A\")\n      (footprint \"SMD Inductor 12x12mm\")\n      (fields\n        (field (name \"MPN\") \"MSS1210-104MED (Coilcraft Automotive)\")\n        (field (name \"Subsystem\") \"POWER\")\n        (field (name \"Description\") \"Common Mode & Pi-Filter Automotive Power Choke, Ferrite Core Shielded\")\n        (field (name \"Position_X\") \"42mm\")\n        (field (name \"Position_Y\") \"22mm\")\n      )\n    )\n    (comp (ref \"C_BULK1\")\n      (value \"470uF / 35V\")\n      (footprint \"SMD Aluminum Cap 10x10mm\")\n      (fields\n        (field (name \"MPN\") \"EEE-FK1V471P (Panasonic Automotive)\")\n        (field (name \"Subsystem\") \"POWER\")\n        (field (name \"Description\") \"Low-ESR Automotive Electrolytic Smoothing Capacitor (AEC-Q200, 105°C 5000h)\")\n        (field (name \"Position_X\") \"55mm\")\n        (field (name \"Position_Y\") \"22mm\")\n      )\n    )\n    (comp (ref \"U1\")\n      (value \"TPS54340B-Q1\")\n      (footprint \"SOIC-8-EP\")\n      (fields\n        (field (name \"MPN\") \"TPS54340BQDDARQ1 (Texas Instruments)\")\n        (field (name \"Subsystem\") \"POWER\")\n        (field (name \"Description\") \"Automotive Step-Down DC-DC Buck Converter 4.5V-42V to 5.0V @ 3.5A, Eco-mode 100kHz-2.5MHz\")\n        (field (name \"Position_X\") \"30mm\")\n        (field (name \"Position_Y\") \"45mm\")\n      )\n    )\n    (comp (ref \"U2\")\n      (value \"TPS54540-Q1\")\n      (footprint \"SOIC-8-EP\")\n      (fields\n        (field (name \"MPN\") \"TPS54540QDDARQ1 (Texas Instruments)\")\n        (field (name \"Subsystem\") \"POWER\")\n        (field (name \"Description\") \"Automotive Buck Converter 12V to 3.8V @ 4.0A for Unisoc VDD_BAT Core Power Rail\")\n        (field (name \"Position_X\") \"50mm\")\n        (field (name \"Position_Y\") \"45mm\")\n      )\n    )\n    (comp (ref \"U3\")\n      (value \"TLV75733PDBVR\")\n      (footprint \"SOT-23-5\")\n      (fields\n        (field (name \"MPN\") \"TLV75733PDBVR (Texas Instruments)\")\n        (field (name \"Subsystem\") \"POWER\")\n        (field (name \"Description\") \"Low-Dropout Linear Regulator 5.0V to 3.3V @ 1A Low-Noise Clean Logic Rail\")\n        (field (name \"Position_X\") \"70mm\")\n        (field (name \"Position_Y\") \"45mm\")\n      )\n    )\n    (comp (ref \"U4\")\n      (value \"ESP32-S3-WROOM-1\")\n      (footprint \"Module-41 (18x25mm)\")\n      (fields\n        (field (name \"MPN\") \"ESP32-S3-WROOM-1-N16R8 (Espressif)\")\n        (field (name \"Subsystem\") \"MICRO_VCU\")\n        (field (name \"Description\") \"Automotive VCU Host Controller (Dual Xtensa LX7 240MHz, 16MB Flash, 8MB PSRAM, Hardware Crypto)\")\n        (field (name \"Position_X\") \"35mm\")\n        (field (name \"Position_Y\") \"75mm\")\n      )\n    )\n    (comp (ref \"U5\")\n      (value \"TJA1051T/3\")\n      (footprint \"SOIC-8\")\n      (fields\n        (field (name \"MPN\") \"TJA1051T/3/1J (NXP Automotive)\")\n        (field (name \"Subsystem\") \"MICRO_VCU\")\n        (field (name \"Description\") \"Galvanically Isolated High-Speed CAN 2.0B / CAN-FD Transceiver with 3.3V Logic Level Interface\")\n        (field (name \"Position_X\") \"18mm\")\n        (field (name \"Position_Y\") \"75mm\")\n      )\n    )\n    (comp (ref \"R_TERM\")\n      (value \"120 Ohm / 1%\")\n      (footprint \"1206\")\n      (fields\n        (field (name \"MPN\") \"CRCW1206120RFKEA (Vishay)\")\n        (field (name \"Subsystem\") \"MICRO_VCU\")\n        (field (name \"Description\") \"CAN 2.0B Bus Split-Termination Resistor with Jumper Selector (ISO 11898-2)\")\n        (field (name \"Position_X\") \"12mm\")\n        (field (name \"Position_Y\") \"85mm\")\n      )\n    )\n    (comp (ref \"D_CAN_TVS\")\n      (value \"PESD2CAN-QX\")\n      (footprint \"SOT-23\")\n      (fields\n        (field (name \"MPN\") \"PESD2CAN-QX (Nexperia Automotive)\")\n        (field (name \"Subsystem\") \"MICRO_VCU\")\n        (field (name \"Description\") \"Automotive Dual Bidirectional ESD/Surge Protection Diode for CAN Bus lines (±30kV HBM)\")\n        (field (name \"Position_X\") \"12mm\")\n        (field (name \"Position_Y\") \"70mm\")\n      )\n    )\n    (comp (ref \"BZ1\")\n      (value \"KPI-G2210\")\n      (footprint \"Piezo 22mm Through-Hole\")\n      (fields\n        (field (name \"MPN\") \"KPI-G2210 (Kingstate Automotive)\")\n        (field (name \"Subsystem\") \"MICRO_VCU\")\n        (field (name \"Description\") \"Decoupled Automotive Safety Chime Buzzer, 85dB SPL @ 10cm, 2.4kHz, Works during Android OS Crash\")\n        (field (name \"Position_X\") \"55mm\")\n        (field (name \"Position_Y\") \"80mm\")\n      )\n    )\n    (comp (ref \"Q2\")\n      (value \"BSS138-Q1\")\n      (footprint \"SOT-23\")\n      (fields\n        (field (name \"MPN\") \"BSS138-Q1 (Diodes Inc)\")\n        (field (name \"Subsystem\") \"MICRO_VCU\")\n        (field (name \"Description\") \"N-Channel MOSFET 50V 200mA PWM Driver for Secondary Safety Chime with Flyback Clamp\")\n        (field (name \"Position_X\") \"55mm\")\n        (field (name \"Position_Y\") \"92mm\")\n      )\n    )\n    (comp (ref \"U6\")\n      (value \"Unisoc UIS7862S\")\n      (footprint \"BGA-648 (17x17mm, 0.65mm pitch)\")\n      (fields\n        (field (name \"MPN\") \"UIS7862S-BA (Unisoc Automotive)\")\n        (field (name \"Subsystem\") \"IVI_SOC\")\n        (field (name \"Description\") \"Primary IVI Application Processor (2x Cortex-A75 @ 2.0GHz + 6x Cortex-A55 @ 1.8GHz, Mali-G52 GPU)\")\n        (field (name \"Position_X\") \"110mm\")\n        (field (name \"Position_Y\") \"55mm\")\n      )\n    )\n    (comp (ref \"U7\")\n      (value \"LPDDR4X 4GB\")\n      (footprint \"FBGA-200 (10x14.5mm)\")\n      (fields\n        (field (name \"MPN\") \"MT53E1G32D4DE-046 AIT:B (Micron Automotive)\")\n        (field (name \"Subsystem\") \"IVI_SOC\")\n        (field (name \"Description\") \"High-Speed Automotive LPDDR4X SDRAM 3733 MT/s, 32-bit Dual Channel, Point-to-Point routing\")\n        (field (name \"Position_X\") \"110mm\")\n        (field (name \"Position_Y\") \"25mm\")\n      )\n    )\n    (comp (ref \"U8\")\n      (value \"eMMC 5.1 64GB\")\n      (footprint \"BGA-153 (11.5x13mm)\")\n      (fields\n        (field (name \"MPN\") \"THGBMHG9C4LBAIR (Kioxia Automotive)\")\n        (field (name \"Subsystem\") \"IVI_SOC\")\n        (field (name \"Description\") \"Industrial Automotive eMMC Flash Memory -40C to +85C, Hardware AES-256 Circular Logging Partition\")\n        (field (name \"Position_X\") \"110mm\")\n        (field (name \"Position_Y\") \"85mm\")\n      )\n    )\n    (comp (ref \"U9\")\n      (value \"RTL8821CS-CG\")\n      (footprint \"LGA-44 (12x12mm)\")\n      (fields\n        (field (name \"MPN\") \"RTL8821CS-CG (Realtek Automotive)\")\n        (field (name \"Subsystem\") \"IVI_SOC\")\n        (field (name \"Description\") \"Dual-Band Wi-Fi 802.11ac 1x1 + Bluetooth 5.0 Module with Dual FAKRA RF outputs for CarPlay/AA\")\n        (field (name \"Position_X\") \"85mm\")\n        (field (name \"Position_Y\") \"25mm\")\n      )\n    )\n    (comp (ref \"U10_BRG\")\n      (value \"RTD2660H\")\n      (footprint \"QFP-128\")\n      (fields\n        (field (name \"MPN\") \"RTD2660H-CG (Realtek Display)\")\n        (field (name \"Subsystem\") \"CLUSTER_DISPLAY\")\n        (field (name \"Description\") \"Automotive LCD Display Controller & HDMI-to-Dual-LVDS Bridge for Instrument Cluster Display\")\n        (field (name \"Position_X\") \"150mm\")\n        (field (name \"Position_Y\") \"55mm\")\n      )\n    )\n    (comp (ref \"J_CLUSTER_HDMI\")\n      (value \"HDMI Type-A SMD\")\n      (footprint \"HDMI-19P-SMD\")\n      (fields\n        (field (name \"MPN\") \"2007435-1 (TE Connectivity)\")\n        (field (name \"Subsystem\") \"CLUSTER_DISPLAY\")\n        (field (name \"Description\") \"Secondary Display HDMI 1.4b High-Speed Differential TMDS Port to Cluster LCD or Virtual Bridge\")\n        (field (name \"Position_X\") \"170mm\")\n        (field (name \"Position_Y\") \"25mm\")\n      )\n    )\n    (comp (ref \"U10_BKL\")\n      (value \"TPS61196-Q1\")\n      (footprint \"HTSSOP-28\")\n      (fields\n        (field (name \"MPN\") \"TPS61196QPWPRQ1 (Texas Instruments)\")\n        (field (name \"Subsystem\") \"CLUSTER_DISPLAY\")\n        (field (name \"Description\") \"Automotive 6-Channel White-LED Backlight Driver for >600nits Bar-Type Cluster LCD\")\n        (field (name \"Position_X\") \"155mm\")\n        (field (name \"Position_Y\") \"80mm\")\n      )\n    )\n    (comp (ref \"J_CLUSTER_LVDS\")\n      (value \"Hirose 40P FPC\")\n      (footprint \"FH34SRJ-40S-0.5SH\")\n      (fields\n        (field (name \"MPN\") \"FH34SRJ-40S-0.5SH(50) (Hirose)\")\n        (field (name \"Subsystem\") \"CLUSTER_DISPLAY\")\n        (field (name \"Description\") \"Direct 40-pin 0.5mm FPC Connector to Bar-Type Digital Instrument Cluster Panel\")\n        (field (name \"Position_X\") \"172mm\")\n        (field (name \"Position_Y\") \"80mm\")\n      )\n    )\n    (comp (ref \"U11\")\n      (value \"TP9950-Q1\")\n      (footprint \"QFN-32 (5x5mm)\")\n      (fields\n        (field (name \"MPN\") \"TP9950-Q1 (Techpoint Automotive)\")\n        (field (name \"Subsystem\") \"AHD_CAMERA\")\n        (field (name \"Description\") \"Analog High-Definition (AHD 1080p/720p) Video Receiver ADC with Differential Input & MIPI-CSI Output\")\n        (field (name \"Position_X\") \"75mm\")\n        (field (name \"Position_Y\") \"75mm\")\n      )\n    )\n    (comp (ref \"U12_AMP\")\n      (value \"TDA7851L\")\n      (footprint \"FLEXIWATT-25 (Vertical)\")\n      (fields\n        (field (name \"MPN\") \"TDA7851L (STMicroelectronics Automotive)\")\n        (field (name \"Subsystem\") \"AUDIO_CONNECTORS\")\n        (field (name \"Description\") \"Automotive 4x45W Quad Bridge Audio Power Amplifier with Diagnostics and Clip Detector\")\n        (field (name \"Position_X\") \"140mm\")\n        (field (name \"Position_Y\") \"95mm\")\n      )\n    )\n    (comp (ref \"J1_VEHICLE\")\n      (value \"Molex Micro-Fit 16P\")\n      (footprint \"Connector 16-Pin Right-Angle\")\n      (fields\n        (field (name \"MPN\") \"43045-1612 (Molex)\")\n        (field (name \"Subsystem\") \"AUDIO_CONNECTORS\")\n        (field (name \"Description\") \"Vehicle Main Power, Ignition, CAN Bus & Steering Wheel Control Harness Connector\")\n        (field (name \"Position_X\") \"8mm\")\n        (field (name \"Position_Y\") \"45mm\")\n      )\n    )\n    (comp (ref \"J3_CAMERA\")\n      (value \"FAKRA Code-Z 4-Pin\")\n      (footprint \"FAKRA Coaxial SMD\")\n      (fields\n        (field (name \"MPN\") \"59S20X-40MT5-Z (Rosenberger Automotive)\")\n        (field (name \"Subsystem\") \"AHD_CAMERA\")\n        (field (name \"Description\") \"Automotive Shielded Differential AHD Rear Camera Input Connector with 12V Power-Over-Coax\")\n        (field (name \"Position_X\") \"8mm\")\n        (field (name \"Position_Y\") \"90mm\")\n      )\n    )\n    (comp (ref \"J4_USB_DUAL\")\n      (value \"Dual USB-A Type-C\")\n      (footprint \"Amphenol Dual USB R/A\")\n      (fields\n        (field (name \"MPN\") \"UE27AC54100 (Amphenol ICC)\")\n        (field (name \"Subsystem\") \"AUDIO_CONNECTORS\")\n        (field (name \"Description\") \"Automotive Dual Port: Port 1 for CarPlay/Android Auto (OTG), Port 2 for Flash Drive Media\")\n        (field (name \"Position_X\") \"172mm\")\n        (field (name \"Position_Y\") \"55mm\")\n      )\n    )\n  )\n  (nets\n    (net (code 1) (name \"V_RAW_12V\")\n      (node (ref \"D1\") (pin \"1\"))\n      (node (ref \"Q1\") (pin \"2\"))\n      (node (ref \"J1_VEHICLE\") (pin \"1\"))\n    )\n    (net (code 2) (name \"V_PROT_12V\")\n      (node (ref \"Q1\") (pin \"3\"))\n      (node (ref \"L1\") (pin \"1\"))\n    )\n    (net (code 3) (name \"V_FILTERED_12V\")\n      (node (ref \"L1\") (pin \"2\"))\n      (node (ref \"C_BULK1\") (pin \"1\"))\n      (node (ref \"U1\") (pin \"2\"))\n      (node (ref \"U1\") (pin \"3\"))\n      (node (ref \"U2\") (pin \"2\"))\n      (node (ref \"U10_BKL\") (pin \"1\"))\n      (node (ref \"U12_AMP\") (pin \"3\"))\n      (node (ref \"J3_CAMERA\") (pin \"1\"))\n    )\n    (net (code 4) (name \"VCC_5V0\")\n      (node (ref \"U3\") (pin \"1\"))\n      (node (ref \"U3\") (pin \"3\"))\n      (node (ref \"U5\") (pin \"3\"))\n      (node (ref \"BZ1\") (pin \"1\"))\n      (node (ref \"J_CLUSTER_HDMI\") (pin \"18\"))\n      (node (ref \"J4_USB_DUAL\") (pin \"1\"))\n    )\n    (net (code 5) (name \"VCC_3V8\")\n      (node (ref \"U6\") (pin \"VDD1\"))\n      (node (ref \"U9\") (pin \"1\"))\n    )\n    (net (code 6) (name \"VCC_3V3\")\n      (node (ref \"U3\") (pin \"5\"))\n      (node (ref \"U4\") (pin \"2\"))\n      (node (ref \"U5\") (pin \"5\"))\n      (node (ref \"U8\") (pin \"C6\"))\n      (node (ref \"U10_BRG\") (pin \"1\"))\n      (node (ref \"J_CLUSTER_LVDS\") (pin \"30\"))\n      (node (ref \"U11\") (pin \"18\"))\n      (node (ref \"U12_AMP\") (pin \"4\"))\n    )\n    (net (code 7) (name \"VCC_1V8_DDR\")\n      (node (ref \"U6\") (pin \"VDD3\"))\n      (node (ref \"U7\") (pin \"A1\"))\n      (node (ref \"U8\") (pin \"M6\"))\n      (node (ref \"U9\") (pin \"2\"))\n      (node (ref \"U11\") (pin \"24\"))\n    )\n    (net (code 8) (name \"VCC_1V1_CORE\")\n      (node (ref \"U6\") (pin \"VDD2\"))\n      (node (ref \"U7\") (pin \"A2\"))\n    )\n    (net (code 9) (name \"CAN_BUS_H\")\n      (node (ref \"U5\") (pin \"7\"))\n      (node (ref \"R_TERM\") (pin \"1\"))\n      (node (ref \"D_CAN_TVS\") (pin \"1\"))\n      (node (ref \"J1_VEHICLE\") (pin \"6\"))\n    )\n    (net (code 10) (name \"CAN_BUS_L\")\n      (node (ref \"U5\") (pin \"6\"))\n      (node (ref \"R_TERM\") (pin \"2\"))\n      (node (ref \"D_CAN_TVS\") (pin \"2\"))\n      (node (ref \"J1_VEHICLE\") (pin \"7\"))\n    )\n    (net (code 11) (name \"CAN_TX_ISO\")\n      (node (ref \"U4\") (pin \"13\"))\n      (node (ref \"U5\") (pin \"1\"))\n    )\n    (net (code 12) (name \"CAN_RX_ISO\")\n      (node (ref \"U4\") (pin \"14\"))\n      (node (ref \"U5\") (pin \"4\"))\n    )\n    (net (code 13) (name \"USB_CDC_D_PLUS\")\n      (node (ref \"U4\") (pin \"20\"))\n      (node (ref \"U6\") (pin \"USB1\"))\n    )\n    (net (code 14) (name \"USB_CDC_D_MINUS\")\n      (node (ref \"U4\") (pin \"19\"))\n      (node (ref \"U6\") (pin \"USB2\"))\n    )\n    (net (code 15) (name \"BUZZER_PWM_GATE\")\n      (node (ref \"U4\") (pin \"25\"))\n      (node (ref \"Q2\") (pin \"1\"))\n    )\n    (net (code 16) (name \"REVERSE_TRIG_ISO\")\n      (node (ref \"U4\") (pin \"26\"))\n      (node (ref \"U6\") (pin \"REV_IN\"))\n      (node (ref \"J1_VEHICLE\") (pin \"5\"))\n    )\n    (net (code 17) (name \"AHD_VIDEO_DIFF_P\")\n      (node (ref \"U6\") (pin \"CAM1\"))\n      (node (ref \"U11\") (pin \"1\"))\n      (node (ref \"J3_CAMERA\") (pin \"3\"))\n    )\n    (net (code 18) (name \"AHD_VIDEO_DIFF_N\")\n      (node (ref \"U6\") (pin \"CAM2\"))\n      (node (ref \"U11\") (pin \"2\"))\n      (node (ref \"J3_CAMERA\") (pin \"4\"))\n    )\n    (net (code 19) (name \"HDMI_CLUSTER_CLK_P\")\n      (node (ref \"U6\") (pin \"HDMI1\"))\n      (node (ref \"U10_BRG\") (pin \"10\"))\n      (node (ref \"J_CLUSTER_HDMI\") (pin \"10\"))\n    )\n    (net (code 20) (name \"HDMI_CLUSTER_CLK_N\")\n      (node (ref \"U6\") (pin \"HDMI2\"))\n      (node (ref \"U10_BRG\") (pin \"11\"))\n      (node (ref \"J_CLUSTER_HDMI\") (pin \"12\"))\n    )\n    (net (code 21) (name \"HDMI_CLUSTER_D0_P\")\n      (node (ref \"U6\") (pin \"HDMI3\"))\n      (node (ref \"U10_BRG\") (pin \"14\"))\n      (node (ref \"J_CLUSTER_HDMI\") (pin \"7\"))\n    )\n    (net (code 22) (name \"HDMI_CLUSTER_D0_N\")\n      (node (ref \"U6\") (pin \"HDMI4\"))\n      (node (ref \"U10_BRG\") (pin \"15\"))\n      (node (ref \"J_CLUSTER_HDMI\") (pin \"9\"))\n    )\n    (net (code 23) (name \"LVDS_CLUSTER_CLK_P\")\n      (node (ref \"U10_BRG\") (pin \"32\"))\n      (node (ref \"J_CLUSTER_LVDS\") (pin \"10\"))\n    )\n    (net (code 24) (name \"LVDS_CLUSTER_D0_P\")\n      (node (ref \"U10_BRG\") (pin \"34\"))\n      (node (ref \"J_CLUSTER_LVDS\") (pin \"12\"))\n    )\n    (net (code 25) (name \"V_BACKLIGHT_36V\")\n      (node (ref \"U10_BKL\") (pin \"12\"))\n      (node (ref \"J_CLUSTER_LVDS\") (pin \"1\"))\n    )\n    (net (code 26) (name \"GND_CHASSIS\")\n      (node (ref \"D1\") (pin \"2\"))\n      (node (ref \"Q1\") (pin \"1\"))\n      (node (ref \"D_CAN_TVS\") (pin \"3\"))\n      (node (ref \"J1_VEHICLE\") (pin \"3\"))\n      (node (ref \"J3_CAMERA\") (pin \"2\"))\n    )\n    (net (code 27) (name \"GND_POWER\")\n      (node (ref \"C_BULK1\") (pin \"2\"))\n      (node (ref \"U1\") (pin \"7\"))\n      (node (ref \"U1\") (pin \"9\"))\n      (node (ref \"U2\") (pin \"7\"))\n      (node (ref \"U2\") (pin \"9\"))\n      (node (ref \"U12_AMP\") (pin \"1\"))\n      (node (ref \"J1_VEHICLE\") (pin \"16\"))\n      (node (ref \"J4_USB_DUAL\") (pin \"4\"))\n    )\n    (net (code 28) (name \"GND_LOGIC\")\n      (node (ref \"U3\") (pin \"2\"))\n      (node (ref \"U4\") (pin \"1\"))\n      (node (ref \"Q2\") (pin \"2\"))\n      (node (ref \"U7\") (pin \"A3\"))\n      (node (ref \"U8\") (pin \"N5\"))\n      (node (ref \"J_CLUSTER_LVDS\") (pin \"40\"))\n    )\n  )\n)\n";
+      const blob = new Blob([kicadText], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Ishmin_Cockpit_3in1_KiCad.net';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>

@@ -63,10 +63,10 @@ export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
           </button>
           <div>
             <h2 className="text-base font-gauge font-bold tracking-wide text-white">
-              SMARTPHONE PROJECTION · CARPLAY & ANDROID AUTO
+              CARPLAY &amp; ANDROID AUTO
             </h2>
             <span className="text-[11px] text-slate-400 font-mono-telemetry">
-              UNISOC UIS7862S HARDWARE DECODE · BT 5.0 + 5.0 GHZ WI-FI WAC · &lt;40MS TOUCH LATENCY
+              {projection.projectionState === 'ACTIVE_STREAMING' ? projection.deviceModel : 'STANDBY'}
             </span>
           </div>
         </div>
@@ -79,7 +79,7 @@ export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
               activeTab === 'screen' ? 'bg-cyan-600 text-white' : 'text-slate-400 hover:text-white'
             }`}
           >
-            PROJECTION VIEW
+            PROJECTION
           </button>
           <button
             onClick={() => setActiveTab('architecture')}
@@ -87,7 +87,7 @@ export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
               activeTab === 'architecture' ? 'bg-cyan-600 text-white' : 'text-slate-400 hover:text-white'
             }`}
           >
-            DEPLOYMENT PROTOCOL STACK
+            PROTOCOL
           </button>
           <button
             onClick={() => setActiveTab('checklist')}
@@ -95,7 +95,7 @@ export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
               activeTab === 'checklist' ? 'bg-cyan-600 text-white' : 'text-slate-400 hover:text-white'
             }`}
           >
-            CERTIFICATION & MFi CHECKLIST
+            CERTIFICATION
           </button>
         </div>
       </div>

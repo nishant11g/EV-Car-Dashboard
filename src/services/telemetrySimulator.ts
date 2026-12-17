@@ -19,9 +19,38 @@ import {
   WifiConnectionState,
   ProjectionStatus,
   CloudDbConfig,
-  CloudDbSyncLog
+  CloudDbSyncLog,
+  StreamingMusicApp,
+  FmStation
 } from '../types/telemetry';
 import { INITIAL_DTCS, CRITICAL_FAULT_DTC } from '../data/dtcDatabase';
+
+export const INDIAN_FM_STATIONS: FmStation[] = [
+  { freqMhz: '91.1', name: 'Radio City', city: 'FM' },
+  { freqMhz: '93.5', name: 'Red FM', city: 'FM' },
+  { freqMhz: '98.3', name: 'Radio Mirchi', city: 'FM' },
+  { freqMhz: '102.6', name: 'AIR FM Rainbow', city: 'FM' },
+  { freqMhz: '104.0', name: 'Fever FM', city: 'FM' },
+];
+
+export const STREAMING_TRACKS: Record<StreamingMusicApp, { title: string; artist: string }[]> = {
+  'Spotify': [
+    { title: 'Kesariya (Lo-Fi Mix)', artist: 'Arijit Singh' },
+    { title: 'Chaleya', artist: 'Anirudh Ravichander' },
+  ],
+  'YT Music': [
+    { title: 'Aankhon Se Batana', artist: 'Dikshant' },
+    { title: 'Kho Gaye', artist: 'Taaruk Raina' },
+  ],
+  'Amazon Music': [
+    { title: 'Tere Vaaste', artist: 'Sachin-Jigar' },
+    { title: 'Apna Bana Le', artist: 'Arijit Singh' },
+  ],
+  'Gaana': [
+    { title: 'Ilahi', artist: 'Arijit Singh' },
+    { title: 'Sooraj Dooba Hain', artist: 'Aditi Singh Sharma' },
+  ],
+};
 
 export interface RawCanFrame {
   id: string;
@@ -47,6 +76,19 @@ class TelemetryService {
   public isDriving: boolean = true;
   public reverseCameraActive: boolean = false;
   public isIviCrashed: boolean = false; // For testing RFQ Fault Isolation & Decoupling
+
+  // IVI -> Cluster Navigation Map Enablement (Only Navigation Maps can push to Cluster)
+  public clusterMapsEnabled: boolean = false;
+
+  // System Volume (Always visible on top of IVI Center Screen)
+  public systemVolume: number = 68;
+  public isSystemMuted: boolean = false;
+
+  // Indian FM & Connected Streaming Audio State
+  public fmStationIndex: number = 2; // 98.3 Radio Mirchi
+  public streamingApp: StreamingMusicApp = 'Spotify';
+  public trackIndex: number = 0;
+  public isPlayingMedia: boolean = true;
 
   // History buffer for live charts (last 60 snapshots)
   public history: TelemetrySnapshot[] = [];
@@ -80,10 +122,16 @@ class TelemetryService {
     bonnetAjar: false,
   };
 
-  // BMS Data
+  // BMS Data (Dual Swappable Pack A & Pack B)
   public bms: BmsData = {
     soc: 78.4,
     soh: 96.0,
+    packASoc: 79.2,
+    packBSoc: 77.6,
+    packASoh: 96.5,
+    packBSoh: 95.5,
+    packATempC: 28,
+    packBTempC: 29,
     packVoltage: 72.4,
     packCurrent: 14.8,
     packPowerKw: 1.07,
@@ -205,22 +253,22 @@ class TelemetryService {
     },
   ];
 
-  // Apple CarPlay & Android Auto Projection State
+  // Apple CarPlay & Android Auto Projection State (Disconnected by default until user connects phone)
   public projection: ProjectionStatus = {
-    activeType: 'CARPLAY',
+    activeType: 'NONE',
     connectionMode: 'WIRELESS_5GHZ',
-    deviceModel: 'iPhone 15 Pro (Driver)',
-    wirelessBtPaired: true,
+    deviceModel: 'Not Connected',
+    wirelessBtPaired: false,
     wifiApRunning: true,
     audioChannels: {
-      mediaMusic: true,
-      voiceGuidance: true,
-      phoneCall: true,
+      mediaMusic: false,
+      voiceGuidance: false,
+      phoneCall: false,
     },
-    screenResolution: '1280x720 @ 60fps',
+    screenResolution: '1024x600 @ 60fps',
     latencyMs: 38,
-    certStatus: 'VERIFIED_MFI_APPLE',
-    projectionState: 'ACTIVE_STREAMING',
+    certStatus: 'UNLINKED',
+    projectionState: 'DISCONNECTED',
   };
 
   // Cloud Database Integration (User-Configured Cloud DB URL + Daily Scheduled Sync)
@@ -366,9 +414,11 @@ class TelemetryService {
       this.telltales.regenBraking = false;
     }
 
-    // Battery SoC subtle drain during driving
+    // Battery SoC subtle drain during driving (Pack A & Pack B)
     if (this.motorTelemetry.speedKmh > 0 && this.frameCount % 20 === 0) {
-      this.bms.soc = Math.max(0, Math.round((this.bms.soc - 0.02) * 100) / 100);
+      this.bms.packASoc = Math.max(0, Math.round((this.bms.packASoc - 0.02) * 100) / 100);
+      this.bms.packBSoc = Math.max(0, Math.round((this.bms.packBSoc - 0.02) * 100) / 100);
+      this.bms.soc = Math.round(((this.bms.packASoc + this.bms.packBSoc) / 2) * 100) / 100;
       this.vehicleTrip.odometerKm = Math.round((this.vehicleTrip.odometerKm + 0.01) * 10) / 10;
       this.vehicleTrip.tripKm = Math.round((this.vehicleTrip.tripKm + 0.01) * 10) / 10;
       this.vehicleTrip.estimatedRangeKm = Math.round((this.bms.soc / 100) * 235);
@@ -620,6 +670,74 @@ class TelemetryService {
     this.notify();
   }
 
+  public toggleClusterMaps() {
+    this.clusterMapsEnabled = !this.clusterMapsEnabled;
+    this.notify();
+  }
+
+  public stepSystemVolume(delta: number) {
+    this.systemVolume = Math.min(100, Math.max(0, this.systemVolume + delta));
+    if (this.systemVolume > 0 && this.isSystemMuted) {
+      this.isSystemMuted = false;
+    } else if (this.systemVolume === 0) {
+      this.isSystemMuted = true;
+    }
+    this.notify();
+  }
+
+  public setSystemVolume(val: number) {
+    this.systemVolume = Math.min(100, Math.max(0, val));
+    if (this.systemVolume > 0) this.isSystemMuted = false;
+    this.notify();
+  }
+
+  public toggleSystemMute() {
+    this.isSystemMuted = !this.isSystemMuted;
+    this.notify();
+  }
+
+  public togglePlayMedia() {
+    this.isPlayingMedia = !this.isPlayingMedia;
+    this.notify();
+  }
+
+  public nextMediaItem() {
+    const isProjected = this.projection.activeType !== 'NONE' && this.projection.projectionState === 'ACTIVE_STREAMING';
+    if (isProjected) {
+      const tracks = STREAMING_TRACKS[this.streamingApp];
+      this.trackIndex = (this.trackIndex + 1) % tracks.length;
+    } else {
+      this.fmStationIndex = (this.fmStationIndex + 1) % INDIAN_FM_STATIONS.length;
+    }
+    this.notify();
+  }
+
+  public prevMediaItem() {
+    const isProjected = this.projection.activeType !== 'NONE' && this.projection.projectionState === 'ACTIVE_STREAMING';
+    if (isProjected) {
+      const tracks = STREAMING_TRACKS[this.streamingApp];
+      this.trackIndex = (this.trackIndex - 1 + tracks.length) % tracks.length;
+    } else {
+      this.fmStationIndex = (this.fmStationIndex - 1 + INDIAN_FM_STATIONS.length) % INDIAN_FM_STATIONS.length;
+    }
+    this.notify();
+  }
+
+  public setFmStation(index: number) {
+    if (index >= 0 && index < INDIAN_FM_STATIONS.length) {
+      this.fmStationIndex = index;
+      this.isPlayingMedia = true;
+      this.notify();
+    }
+  }
+
+  public setStreamingApp(app: StreamingMusicApp) {
+    this.streamingApp = app;
+    this.trackIndex = 0;
+    this.isPlayingMedia = true;
+    this.notify();
+  }
+
   public startCarPlay() {
     this.projection.projectionState = 'PAIRING_BT';
     this.notify();
@@ -631,11 +749,13 @@ class TelemetryService {
       setTimeout(() => {
         this.projection.activeType = 'CARPLAY';
         this.projection.deviceModel = 'iPhone 15 Pro (Driver)';
+        this.projection.wirelessBtPaired = true;
+        this.projection.audioChannels = { mediaMusic: true, voiceGuidance: true, phoneCall: true };
         this.projection.projectionState = 'ACTIVE_STREAMING';
         this.projection.certStatus = 'VERIFIED_MFI_APPLE';
         this.notify();
-      }, 500);
-    }, 500);
+      }, 400);
+    }, 400);
   }
 
   public startAndroidAuto() {
@@ -649,15 +769,21 @@ class TelemetryService {
       setTimeout(() => {
         this.projection.activeType = 'ANDROID_AUTO';
         this.projection.deviceModel = 'Pixel 8 Pro (Driver)';
+        this.projection.wirelessBtPaired = true;
+        this.projection.audioChannels = { mediaMusic: true, voiceGuidance: true, phoneCall: true };
         this.projection.projectionState = 'ACTIVE_STREAMING';
         this.projection.certStatus = 'VERIFIED_GAL_GOOGLE';
         this.notify();
-      }, 500);
-    }, 500);
+      }, 400);
+    }, 400);
   }
 
   public disconnectProjection() {
     this.projection.activeType = 'NONE';
+    this.projection.deviceModel = 'Not Connected';
+    this.projection.wirelessBtPaired = false;
+    this.projection.audioChannels = { mediaMusic: false, voiceGuidance: false, phoneCall: false };
+    this.projection.certStatus = 'UNLINKED';
     this.projection.projectionState = 'DISCONNECTED';
     this.notify();
   }

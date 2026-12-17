@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Ishmin EV Cockpit</string>
+    <string name="title_activity_main">Ishmin EV Cockpit</string>
+    <string name="package_name">com.ishminmotors.evcockpit</string>
+    <string name="custom_url_scheme">com.ishminmotors.evcockpit</string>
+</resources>

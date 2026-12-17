@@ -19,6 +19,7 @@ import {
   CircuitComponent,
   CircuitNet
 } from '../../data/circuitNetlist';
+import { downloadHardwarePdf } from '../../utils/generateHardwarePdf';
 import {
   Cpu,
   Layers,
@@ -41,9 +42,10 @@ import {
 
 interface CircuitLayoutScreenProps {
   onBack: () => void;
+  onNavigateToBringUpDoc?: () => void;
 }
 
-export const CircuitLayoutScreen: React.FC<CircuitLayoutScreenProps> = ({ onBack }) => {
+export const CircuitLayoutScreen: React.FC<CircuitLayoutScreenProps> = ({ onBack, onNavigateToBringUpDoc }) => {
   const [activeTab, setActiveTab] = useState<'schematic' | 'pcb_stackup' | 'centroid_map' | 'nets_table' | 'export_center'>('export_center');
   const [subsystemFilter, setSubsystemFilter] = useState<string>('ALL');
   const [selectedComponent, setSelectedComponent] = useState<CircuitComponent | null>(CIRCUIT_COMPONENTS[0]);
@@ -181,6 +183,28 @@ export const CircuitLayoutScreen: React.FC<CircuitLayoutScreenProps> = ({ onBack
             <Table className="w-3.5 h-3.5" />
             <span>NETLIST PIN MATRIX</span>
           </button>
+        </div>
+
+        <div className="flex items-center gap-2 ml-2">
+          <button
+            onClick={() => downloadHardwarePdf()}
+            className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-gauge font-bold text-xs flex items-center gap-1.5 transition-all shadow-md cursor-pointer"
+            title="Download Official 8-Page Engineering PDF: Circuit PCB Placement Map, Harness Pinouts, 6-Layer Stackup, Schematic Topology"
+          >
+            <Download className="w-3.5 h-3.5 animate-bounce" />
+            <span>DOWNLOAD HARDWARE PDF</span>
+          </button>
+
+          {onNavigateToBringUpDoc && (
+            <button
+              onClick={onNavigateToBringUpDoc}
+              className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-500 hover:to-blue-500 text-white font-gauge font-bold text-xs flex items-center gap-1.5 transition-all shadow-md"
+              title="Open Complete Vendor Bring-Up Package with Step-by-Step Checklist"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>VENDOR BRING-UP SPEC</span>
+            </button>
+          )}
         </div>
       </div>
 

@@ -21,16 +21,23 @@ import {
   Maximize2,
   Sliders,
   CheckCircle2,
-  Info
+  Info,
+  Download
 } from 'lucide-react';
+import { downloadHardwarePdf } from '../../utils/generateHardwarePdf';
 
 interface HardwareLayoutScreenProps {
   onBack: () => void;
   onNavigateToCircuit?: () => void;
+  onNavigateToBringUpDoc?: () => void;
 }
 
-export const HardwareLayoutScreen: React.FC<HardwareLayoutScreenProps> = ({ onBack, onNavigateToCircuit }) => {
-  const [activeTab, setActiveTab] = useState<'block_diagram' | 'pinouts' | 'power_tree' | 'physical_layout'>('block_diagram');
+export const HardwareLayoutScreen: React.FC<HardwareLayoutScreenProps> = ({
+  onBack,
+  onNavigateToCircuit,
+  onNavigateToBringUpDoc
+}) => {
+  const [activeTab, setActiveTab] = useState<'block_diagram' | 'pinouts' | 'power_tree' | 'physical_layout' | 'ev_usecases'>('block_diagram');
 
   return (
     <div className="relative w-full h-full bg-[#070b14] text-white flex flex-col justify-between p-4 overflow-y-auto select-none font-sans">
@@ -54,8 +61,29 @@ export const HardwareLayoutScreen: React.FC<HardwareLayoutScreenProps> = ({ onBa
           </div>
         </div>
 
-        {/* Tab Switcher & Circuit CAD Link */}
+        {/* Tab Switcher & Circuit CAD Link & Vendor Bring-up Link */}
         <div className="flex items-center gap-2">
+          {/* Direct Hardware PDF Download */}
+          <button
+            onClick={() => downloadHardwarePdf()}
+            className="px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-gauge font-bold text-xs flex items-center gap-1.5 transition-all shadow-md cursor-pointer"
+            title="Download Official 8-Page Engineering PDF: Circuit PCB Placement Map, Harness Pinouts, 6-Layer Stackup, Schematic Topology"
+          >
+            <Download className="w-4 h-4 text-white animate-bounce" />
+            <span>DOWNLOAD HARDWARE PDF</span>
+          </button>
+
+          {onNavigateToBringUpDoc && (
+            <button
+              onClick={onNavigateToBringUpDoc}
+              className="px-3 py-2 rounded-xl bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-500 hover:to-blue-500 text-white font-gauge font-bold text-xs flex items-center gap-1.5 transition-all shadow-md animate-pulse"
+              title="Open Complete Vendor Bring-Up Document with Checklist, Test Points & Downloads"
+            >
+              <ShieldCheck className="w-4 h-4" />
+              <span>VENDOR BRING-UP SPEC (DOWNLOAD)</span>
+            </button>
+          )}
+
           <div className="flex items-center gap-1 bg-[#050912] p-1 rounded-xl border border-slate-800 text-xs font-gauge">
             <button
               onClick={() => setActiveTab('block_diagram')}
@@ -64,6 +92,14 @@ export const HardwareLayoutScreen: React.FC<HardwareLayoutScreenProps> = ({ onBa
               }`}
             >
               SYSTEM BLOCK DIAGRAM
+            </button>
+            <button
+              onClick={() => setActiveTab('ev_usecases')}
+              className={`px-3 py-1.5 rounded-lg font-bold transition-colors ${
+                activeTab === 'ev_usecases' ? 'bg-cyan-600 text-white shadow-md' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              EV USE CASES & CIRCUITS
             </button>
             <button
               onClick={() => setActiveTab('pinouts')}
@@ -98,7 +134,7 @@ export const HardwareLayoutScreen: React.FC<HardwareLayoutScreenProps> = ({ onBa
               title="Open Full 3-in-1 Schematic Netlists & CAD Export Engine"
             >
               <Cpu className="w-3.5 h-3.5 text-purple-400" />
-              <span>CIRCUIT CAD & EXPORT</span>
+              <span>CIRCUIT CAD</span>
             </button>
           )}
         </div>
@@ -310,8 +346,9 @@ export const HardwareLayoutScreen: React.FC<HardwareLayoutScreenProps> = ({ onBa
                       <tr><td className="py-1.5 px-2 text-cyan-300">9</td><td className="font-bold text-white">SWC_KEY_1</td><td>22 AWG Violet</td><td>Steering Wheel Analog Resistive Key 1</td></tr>
                       <tr><td className="py-1.5 px-2 text-cyan-300">10</td><td className="font-bold text-white">SWC_KEY_2</td><td>22 AWG Gray</td><td>Steering Wheel Analog Resistive Key 2</td></tr>
                       <tr><td className="py-1.5 px-2 text-cyan-300">11</td><td className="font-bold text-white">PARK_BRAKE_SW</td><td>22 AWG Brown</td><td>Parking Brake Interlock Switch</td></tr>
-                      <tr><td className="py-1.5 px-2 text-cyan-300">12</td><td className="font-bold text-white">SPEED_PULSE</td><td>22 AWG Pink</td><td>Wheel Speed VSS Pulse Input (Backup)</td></tr>
-                      <tr><td className="py-1.5 px-2 text-cyan-300">13-16</td><td className="font-bold text-slate-400">RESERVED_EXP</td><td>22 AWG Black</td><td>Expansion GPIO / Spare Digital Inputs</td></tr>
+                      <tr><td className="py-1.5 px-2 text-cyan-300">12</td><td className="font-bold text-white">SPEED_PULSE</td><td>22 AWG Pink</td><td>Wheel Speed VSS Pulse Input (Dead Reckoning Backup)</td></tr>
+                      <tr><td className="py-1.5 px-2 text-amber-400">13</td><td className="font-bold text-amber-300">BATT_SWAP_SENSE</td><td>20 AWG Yellow/Red</td><td>Swappable Battery Pack Mechanical Dock Interlock Switch (Optoisolated)</td></tr>
+                      <tr><td className="py-1.5 px-2 text-cyan-300">14-16</td><td className="font-bold text-slate-400">RESERVED_EXP</td><td>22 AWG Black</td><td>Expansion GPIO / Spare Digital Inputs</td></tr>
                     </tbody>
                   </table>
                 </div>
@@ -489,6 +526,203 @@ export const HardwareLayoutScreen: React.FC<HardwareLayoutScreenProps> = ({ onBa
                     </div>
                     <p className="text-slate-400 text-[11px] leading-relaxed">
                       25mm × 25mm high-gain active ceramic patch antenna mounted on top dashboard center with unobstructed sky view through windshield.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ================= TAB 5: EV USE CASES & HARDWARE LOGIC MAPPING ================= */}
+        {activeTab === 'ev_usecases' && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between p-3.5 bg-gradient-to-r from-blue-950/40 via-cyan-950/30 to-purple-950/40 border border-cyan-500/30 rounded-2xl">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-cyan-600/30 border border-cyan-400/40 flex items-center justify-center">
+                  <Zap className="w-5 h-5 text-cyan-400" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-gauge font-bold text-white tracking-wide">
+                    EV FUNCTIONAL USE CASES & HARDWARE CIRCUIT INTERCONNECT
+                  </h3>
+                  <span className="text-[11px] text-slate-300 font-mono-telemetry">
+                    Schematic net routing, sensor interlocks, telematics APIs, and audio ducking mappings
+                  </span>
+                </div>
+              </div>
+              <span className="text-[10px] font-mono-telemetry font-bold px-2.5 py-1 rounded-lg bg-emerald-950/60 text-emerald-300 border border-emerald-600/40">
+                AEC-Q100 AUTOMOTIVE COMPLIANT
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              {/* USE CASE 1: LOW-BATTERY WARNING & RECURRING DROP ALERTS */}
+              <div className="bg-[#0b101c] p-4 rounded-2xl border border-rose-500/30 shadow-lg space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping" />
+                    <span className="text-xs font-gauge font-bold text-rose-400 uppercase tracking-wider">
+                      USE CASE 1: LOW-BATTERY WARNING & RECURRING DROP ALERTS
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-mono-telemetry text-slate-400 bg-rose-950/50 px-2 py-0.5 rounded border border-rose-800/40">
+                    CAN 2.0B + HARDWARE CHIME
+                  </span>
+                </div>
+
+                <div className="space-y-2 text-xs">
+                  <div className="p-2.5 bg-[#070b14] rounded-xl border border-slate-800/80">
+                    <strong className="text-slate-200 block mb-1 font-gauge">1. Rule Set & State Transition Logic:</strong>
+                    <ul className="text-slate-400 space-y-1 text-[11px] list-disc list-inside">
+                      <li><strong className="text-rose-300">15% SoC Trigger:</strong> Instantaneous emission of <code className="text-cyan-300">HighPriorityAlert</code> event (<span className="text-emerald-400">&lt;10ms</span> hardware interrupt).</li>
+                      <li><strong className="text-amber-300">Recurring 2% Drops:</strong> Every additional 2% SoC drop (13%, 11%, 9%, etc.) emits <code className="text-cyan-300">CriticalDropAlert</code> with escalating audio cadence.</li>
+                      <li><strong className="text-rose-400">&lt;9% SoC Lockout:</strong> Non-dismissable state; UI Dismiss button is locked, and independent AIS-071 85dB hardware chime asserts continuously.</li>
+                    </ul>
+                  </div>
+
+                  <div className="p-2.5 bg-[#070b14] rounded-xl border border-slate-800/80">
+                    <strong className="text-slate-200 block mb-1 font-gauge">2. Hardware Circuit Signal Path:</strong>
+                    <div className="flex items-center justify-between text-[10px] font-mono-telemetry text-slate-300 bg-slate-900/60 p-2 rounded-lg border border-slate-800">
+                      <span>BMS (CAN 0x100)</span>
+                      <span className="text-cyan-400">→</span>
+                      <span>TJA1051 U5 (PHY)</span>
+                      <span className="text-cyan-400">→</span>
+                      <span>ESP32 TP27 (INTR)</span>
+                      <span className="text-cyan-400">→</span>
+                      <span>USB-CDC (AOSP)</span>
+                    </div>
+                  </div>
+
+                  <div className="p-2.5 bg-[#070b14] rounded-xl border border-slate-800/80">
+                    <strong className="text-slate-200 block mb-1 font-gauge">3. Netlist Mapping:</strong>
+                    <span className="text-[11px] font-mono-telemetry text-cyan-300 block">
+                      Net: <span className="text-amber-300">BMS_SOC_CAN_ALERT</span> · Test Point: <span className="text-emerald-300">TP27</span> (X=90mm, Y=76mm)
+                    </span>
+                    <span className="text-[10px] text-slate-400 block mt-0.5">
+                      Bypasses Android UI thread: if IVI OS crashes, ESP32-S3 Micro-VCU still pulses 85dB piezoceramic buzzer BZ1.
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* USE CASE 2: ISHMIN SNAP STATION CLOUD NAVIGATION & DEAD RECKONING */}
+              <div className="bg-[#0b101c] p-4 rounded-2xl border border-cyan-500/30 shadow-lg space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                  <div className="flex items-center gap-2">
+                    <Radio className="w-3.5 h-3.5 text-cyan-400" />
+                    <span className="text-xs font-gauge font-bold text-cyan-400 uppercase tracking-wider">
+                      USE CASE 2: ISHMIN SNAP STATION AUTO-ROUTING & GPS
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-mono-telemetry text-slate-400 bg-cyan-950/50 px-2 py-0.5 rounded border border-cyan-800/40">
+                    4G LTE + MULTI-GNSS
+                  </span>
+                </div>
+
+                <div className="space-y-2 text-xs">
+                  <div className="p-2.5 bg-[#070b14] rounded-xl border border-slate-800/80">
+                    <strong className="text-slate-200 block mb-1 font-gauge">1. Cloud Telematics & Navigation Dispatch:</strong>
+                    <ul className="text-slate-400 space-y-1 text-[11px] list-disc list-inside">
+                      <li>On <code className="text-cyan-300">HighPriorityAlert</code> or <code className="text-cyan-300">CriticalDropAlert</code>, Android initiates Retrofit Coroutine API call to cloud station locator with current lat/long.</li>
+                      <li>Returns nearest Ishmin Snap Station coordinates within <span className="text-emerald-400">&lt;1.2s</span> and launches AAOS Maps Intent with direct turn-by-turn routing request.</li>
+                    </ul>
+                  </div>
+
+                  <div className="p-2.5 bg-[#070b14] rounded-xl border border-slate-800/80">
+                    <strong className="text-slate-200 block mb-1 font-gauge">2. Hardware Components & RF Path:</strong>
+                    <ul className="text-slate-400 space-y-1 text-[11px]">
+                      <li><strong className="text-white">U13_LTE_GNSS:</strong> Quectel EC25-E (LCC-80) 4G Cat-4 modem + Multi-GNSS (GPS/GLONASS/BeiDou).</li>
+                      <li><strong className="text-white">Active GNSS Bias-T:</strong> +3.3V phantom power injected into coaxial antenna port <code className="text-cyan-300">RF_GNSS_LNA_IN</code> (<span className="text-emerald-300">TP23/TP30</span>).</li>
+                    </ul>
+                  </div>
+
+                  <div className="p-2.5 bg-[#070b14] rounded-xl border border-slate-800/80">
+                    <strong className="text-slate-200 block mb-1 font-gauge">3. Offline Dead-Reckoning Fallback Engine:</strong>
+                    <p className="text-slate-400 text-[11px] leading-relaxed">
+                      If 4G network times out: system falls back to eMMC SQLite offline Snap Station cache and dead reckons via <strong className="text-cyan-300">U14 (LSM6DSOX 6-axis IMU)</strong> and <strong className="text-cyan-300">J1 Pin 12 (VSS Wheel Speed Pulse)</strong>.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* USE CASE 3: SWAPPABLE BATTERY PACK MECHANICAL LATCH & ALERT RESET */}
+              <div className="bg-[#0b101c] p-4 rounded-2xl border border-emerald-500/30 shadow-lg space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                    <span className="text-xs font-gauge font-bold text-emerald-400 uppercase tracking-wider">
+                      USE CASE 3: BATTERY SWAPPING LATCH & ALERT RESET
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-mono-telemetry text-slate-400 bg-emerald-950/50 px-2 py-0.5 rounded border border-emerald-800/40">
+                    OPTO-ISOLATED DOCK SENSE
+                  </span>
+                </div>
+
+                <div className="space-y-2 text-xs">
+                  <div className="p-2.5 bg-[#070b14] rounded-xl border border-slate-800/80">
+                    <strong className="text-slate-200 block mb-1 font-gauge">1. Battery Swap Detection Triggers:</strong>
+                    <ul className="text-slate-400 space-y-1 text-[11px] list-disc list-inside">
+                      <li><strong className="text-white">Mechanical Latch Switch:</strong> Dock microswitch breaks contact on battery release, asserting <code className="text-amber-300">SWAP_LATCH_SENSE_IN</code> low.</li>
+                      <li><strong className="text-white">CAN SoC Jump:</strong> Traction battery SoC jumps above 15% (e.g. 95% full swapped pack) or pack serial number changes on CAN 0x100.</li>
+                      <li><strong className="text-emerald-400">State Machine Reset:</strong> Micro-VCU instantly resets alert state flags, dismisses low-battery overlays, and restores normal driving mode.</li>
+                    </ul>
+                  </div>
+
+                  <div className="p-2.5 bg-[#070b14] rounded-xl border border-slate-800/80">
+                    <strong className="text-slate-200 block mb-1 font-gauge">2. Isolation & Debounce Circuitry:</strong>
+                    <ul className="text-slate-400 space-y-1 text-[11px]">
+                      <li><strong className="text-white">U15_SWAP_ISO:</strong> TLP2362 10MBd automotive optocoupler provides 2500V RMS galvanic isolation between vehicle pack dock and digital logic.</li>
+                      <li><strong className="text-white">Hardware Filter:</strong> 10ms RC debounce filter prevents false triggers during high-vibration off-road driving.</li>
+                    </ul>
+                  </div>
+
+                  <div className="p-2.5 bg-[#070b14] rounded-xl border border-slate-800/80">
+                    <strong className="text-slate-200 block mb-1 font-gauge">3. Net & Test Point Reference:</strong>
+                    <span className="text-[11px] font-mono-telemetry text-emerald-300 block">
+                      Harness Pin: <span className="text-white">J1 Pin 13 / J2 Pin 20</span> · Test Point: <span className="text-cyan-300">TP26 (BATT_SWAP_LATCH)</span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* USE CASE 4: COCKPIT 3-LEVEL AUDIO ALIGNMENT & CALL AUTO-DUCKING */}
+              <div className="bg-[#0b101c] p-4 rounded-2xl border border-purple-500/30 shadow-lg space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                  <div className="flex items-center gap-2">
+                    <Volume2 className="w-3.5 h-3.5 text-purple-400" />
+                    <span className="text-xs font-gauge font-bold text-purple-400 uppercase tracking-wider">
+                      USE CASE 4: 3-LEVEL AUDIO & CALL AUTO-DUCKING
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-mono-telemetry text-slate-400 bg-purple-950/50 px-2 py-0.5 rounded border border-purple-800/40">
+                    DSP DUCKING & MUTE GATE
+                  </span>
+                </div>
+
+                <div className="space-y-2 text-xs">
+                  <div className="p-2.5 bg-[#070b14] rounded-xl border border-slate-800/80">
+                    <strong className="text-slate-200 block mb-1 font-gauge">1. 3-Level Cockpit Audio/Visual Alignment:</strong>
+                    <ul className="text-slate-400 space-y-1 text-[11px] list-disc list-inside">
+                      <li><strong className="text-white">Level 1 (Top):</strong> Navigation Maneuvers & Energy Economy Telemetry.</li>
+                      <li><strong className="text-white">Level 2 (Middle):</strong> Music Player & System Volume (with Hide/Unhide, sound level select & hardware mute).</li>
+                      <li><strong className="text-white">Level 3 (Bottom):</strong> Handsfree Phone Voice Call & Vehicle Diagnostic Status.</li>
+                    </ul>
+                  </div>
+
+                  <div className="p-2.5 bg-[#070b14] rounded-xl border border-slate-800/80">
+                    <strong className="text-slate-200 block mb-1 font-gauge">2. Handsfree Differential Microphone Front-End:</strong>
+                    <ul className="text-slate-400 space-y-1 text-[11px]">
+                      <li><strong className="text-white">MIC1_DIFF (MAX9814):</strong> Low-noise differential preamplifier with low-noise 2.5V phantom bias (<code className="text-cyan-300">VMIC_BIAS_2V5</code>) on J2 Pins 15-16.</li>
+                      <li>Acoustic Echo Cancellation (AEC) and noise suppression handled in Unisoc baseband DSP.</li>
+                    </ul>
+                  </div>
+
+                  <div className="p-2.5 bg-[#070b14] rounded-xl border border-slate-800/80">
+                    <strong className="text-slate-200 block mb-1 font-gauge">3. Hardware Audio Ducking & Volume Mute:</strong>
+                    <p className="text-slate-400 text-[11px] leading-relaxed">
+                      On active voice call or safety chime: <strong className="text-purple-300">Q4 (2N7002K MOSFET)</strong> gate asserts <code className="text-cyan-300">AUDIO_DUCK_MUTE_CTRL</code> (<span className="text-emerald-300">TP29</span>), pulling <code className="text-rose-400">AMP_MUTE_N</code> to attenuate media by -20 dB without audible pops/clicks.
                     </p>
                   </div>
                 </div>
