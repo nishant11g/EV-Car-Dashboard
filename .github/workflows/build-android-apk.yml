@@ -63,7 +63,8 @@ jobs:
           cp android/app/src/main/assets/boot/bootanimation.zip apk-output/bootanimation.zip
           cp scripts/provision-rpi-emteria.bat apk-output/provision-rpi-emteria.bat
           cp scripts/provision-rpi-emteria.sh apk-output/provision-rpi-emteria.sh
-          chmod +x apk-output/provision-rpi-emteria.sh
+          cp scripts/rpi-boot-takeover.sh apk-output/rpi-boot-takeover.sh
+          chmod +x apk-output/provision-rpi-emteria.sh apk-output/rpi-boot-takeover.sh
 
       - name: Upload Ishmin EV Cockpit APKs & Provisioner
         uses: actions/upload-artifact@v6
