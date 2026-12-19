@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Full-screen navigation</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 100%; height: 406px; display: flex; flex-direction: column; gap: 8px; font-family: {{font}}; color: {{text}}">
+<dc-import name="NavMap" dark="{{dark}}" box-h="{{ 312 }}" radius="{{radius}}" font="{{font}}" font-style="{{fontStyle}}" hint-size="100%,312px"></dc-import>
+<div style="height: 86px; box-sizing: border-box; padding: 0 22px; border-radius: {{radius}}; background: {{bar}}; border: {{barEdge}}; display: flex; align-items: center; justify-content: space-between">
+<div style="display: flex; align-items: center; gap: 10px">
+<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="{{muted}}" stroke-width="2.2" stroke-linecap="round" role="img" aria-label="Speed"><path d="M3.5 17a9 9 0 1 1 17 0"></path><path d="M12 14l4.5-5"></path><circle cx="12" cy="14.5" r="1.4" fill="{{muted}}"></circle></svg>
+<span style="font-size: 44px; font-weight: 800; line-height: 1; font-style: {{fontStyle}}">{{speed}}</span><span style="font-size: 17px; font-weight: 700; color: {{muted}}">km/h</span>
+</div>
+<div style="width: 2px; height: 46px; background: {{divider}}"></div>
+<div style="display: flex; gap: 4px">
+<sc-for list="{{gears}}" as="g" hint-placeholder-count="4"><div style="width: 38px; height: 46px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800; font-style: {{fontStyle}}; background: {{g.bg}}; color: {{g.c}}">{{g.g}}</div></sc-for>
+</div>
+<div style="width: 2px; height: 46px; background: {{divider}}"></div>
+<div style="display: flex; align-items: center; gap: 8px">
+<svg width="32" height="32" viewBox="0 0 24 24" role="img" aria-label="Battery power"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="{{accent}}"></path></svg>
+<span style="font-size: 36px; font-weight: 800; font-style: {{fontStyle}}">{{power}}</span><span style="font-size: 17px; font-weight: 700; color: {{muted}}">%</span>
+</div>
+<div style="display: flex; align-items: center; gap: 8px">
+<svg width="40" height="32" viewBox="0 0 30 24" fill="none" stroke="{{text}}" stroke-width="2" role="img" aria-label="State of charge"><rect x="2" y="6" width="23" height="12" rx="2.5"></rect><path d="M27.5 10v4" stroke-linecap="round"></path><rect x="4.5" y="8.5" width="{{socW}}" height="7" rx="1" fill="{{socCol}}" stroke="none"></rect></svg>
+<span style="font-size: 36px; font-weight: 800; font-style: {{fontStyle}}; color: {{socText}}">{{batt}}</span><span style="font-size: 17px; font-weight: 700; color: {{muted}}">%</span>
+</div>
+<div style="display: flex; align-items: center; gap: 8px">
+<svg width="34" height="32" viewBox="0 0 24 24" fill="none" stroke="{{accent}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="State of health"><path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.6 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z"></path><path d="M7.5 12.5h2.5l1.2-2.5 1.8 4.5 1.2-2h2.3"></path></svg>
+<span style="font-size: 36px; font-weight: 800; font-style: {{fontStyle}}">96</span><span style="font-size: 17px; font-weight: 700; color: {{muted}}">%</span>
+</div>
+<div style="display: flex; align-items: center; gap: 8px">
+<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="{{text}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Range"><path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"></path><circle cx="12" cy="10" r="2.2"></circle></svg>
+<span style="font-size: 36px; font-weight: 800; font-style: {{fontStyle}}">{{range}}</span><span style="font-size: 17px; font-weight: 700; color: {{muted}}">km</span>
+</div>
+<div style="display: flex; align-items: center; gap: 8px">
+<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="{{text}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Battery charge"><path d="M9 2v5M15 2v5"></path><path d="M6 7h12v4a6 6 0 0 1-12 0z"></path><path d="M12 17v5"></path></svg>
+<span style="font-size: 36px; font-weight: 800; font-style: {{fontStyle}}">{{kwh}}</span><span style="font-size: 17px; font-weight: 700; color: {{muted}}">kWh</span>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"gear":{"editor":"enum","options":["P","N","D","R"],"default":"D"},"speed":{"editor":"int","default":48},"battery":{"editor":"int","default":70},"font":{"editor":null,"default":"Inter, sans-serif"},"fontStyle":{"editor":null,"default":"normal"},"radius":{"editor":null,"default":"22px"},"$preview":{"width":1232,"height":406}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const gear = this.props.gear ?? 'D';
+    const speed = this.props.speed ?? 48;
+    const batt = this.props.battery ?? 70;
+    const c = dark
+      ? { text: '#F3F6EF', muted: '#A2AC9C', bar: '#161915', barEdge: '1px solid #262B23', divider: '#2C3228', off: '#262B23', fill: '#B8F23C', onFill: '#0A0B0A', accent: '#B8F23C', warn: '#FF5A47' }
+      : { text: '#0E110C', muted: '#525C4C', bar: '#FFFFFF', barEdge: '1px solid #DCE2D4', divider: '#DCE2D4', off: '#E6EBE0', fill: '#A6E62E', onFill: '#0E110C', accent: '#3F7600', warn: '#C92A1A' };
+    const low = batt < 20;
+    return Object.assign({}, c, {
+      dark, speed, batt,
+      font: this.props.font ?? 'Inter, sans-serif',
+      fontStyle: this.props.fontStyle ?? 'normal',
+      radius: this.props.radius ?? '22px',
+      power: (gear === 'D' || gear === 'R') ? Math.min(100, Math.round(8 + speed * 0.55)) : 0,
+      range: Math.round(batt * 1.41),
+      kwh: (batt / 100 * 14).toFixed(1),
+      socW: Math.max(1, Math.round(18 * batt / 100)),
+      socCol: low ? c.warn : c.fill,
+      socText: low ? c.warn : c.text,
+      gears: ['P', 'N', 'D', 'R'].map((g) => ({ g, bg: g === gear ? c.fill : c.off, c: g === gear ? c.onFill : c.muted }))
+    });
+  }
+}
+</script>
+</body>
+</html>

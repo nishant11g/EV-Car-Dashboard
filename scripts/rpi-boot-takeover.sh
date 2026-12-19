@@ -86,20 +86,12 @@ settings put global force_desktop_mode_on_external_displays 0 2>/dev/null || tru
 settings put global enable_freeform_support 0 2>/dev/null || true
 appops set com.ishminmotors.evcockpit PROJECT_MEDIA allow 2>/dev/null || true
 pm grant com.ishminmotors.evcockpit android.permission.BLUETOOTH_CONNECT 2>/dev/null || true
-
-# Pre-grant Open Headunit (com.andrerinas.headunitrevived) Android Auto / CarPlay permissions if installed
-if pm list packages 2>/dev/null | grep -q 'com.andrerinas.headunitrevived'; then
-  pm grant com.andrerinas.headunitrevived android.permission.RECORD_AUDIO 2>/dev/null || true
-  pm grant com.andrerinas.headunitrevived android.permission.ACCESS_FINE_LOCATION 2>/dev/null || true
-  pm grant com.andrerinas.headunitrevived android.permission.ACCESS_COARSE_LOCATION 2>/dev/null || true
-  pm grant com.andrerinas.headunitrevived android.permission.BLUETOOTH_CONNECT 2>/dev/null || true
-  pm grant com.andrerinas.headunitrevived android.permission.BLUETOOTH_SCAN 2>/dev/null || true
-  pm grant com.andrerinas.headunitrevived android.permission.BLUETOOTH_ADVERTISE 2>/dev/null || true
-  pm grant com.andrerinas.headunitrevived android.permission.NEARBY_WIFI_DEVICES 2>/dev/null || true
-  pm grant com.andrerinas.headunitrevived android.permission.READ_PHONE_STATE 2>/dev/null || true
-  appops set com.andrerinas.headunitrevived SYSTEM_ALERT_WINDOW allow 2>/dev/null || true
-  echo "  -> [OK] Pre-granted Open Headunit Android Auto receiver permissions"
-fi
+pm grant com.ishminmotors.evcockpit android.permission.BLUETOOTH_SCAN 2>/dev/null || true
+pm grant com.ishminmotors.evcockpit android.permission.BLUETOOTH_ADVERTISE 2>/dev/null || true
+pm grant com.ishminmotors.evcockpit android.permission.ACCESS_FINE_LOCATION 2>/dev/null || true
+pm grant com.ishminmotors.evcockpit android.permission.ACCESS_COARSE_LOCATION 2>/dev/null || true
+pm grant com.ishminmotors.evcockpit android.permission.NEARBY_WIFI_DEVICES 2>/dev/null || true
+pm grant com.ishminmotors.evcockpit android.permission.RECORD_AUDIO 2>/dev/null || true
 
 IDS=$(cmd display get-displays 2>/dev/null | sed -n 's/.*Display id \([0-9][0-9]*\).*/\1/p')
 for id in $IDS 1 2 3 4; do

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Navigation map</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="position: relative; width: 100%; height: {{boxH}}px; overflow: hidden; border-radius: {{radius}}; background: {{land}}; font-family: {{font}}; color: {{text}}">
+<svg width="100%" height="100%" viewBox="0 0 1240 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style="position: absolute; inset: 0">
+<path d="M0 300 C180 270 300 330 430 300 S700 250 760 280 S980 360 1240 330 V420 H0 Z" fill="{{water}}"></path>
+<rect x="470" y="40" width="120" height="90" rx="10" fill="{{park}}"></rect>
+<rect x="860" y="230" width="150" height="60" rx="10" fill="{{park}}"></rect>
+<rect x="120" y="70" width="150" height="80" rx="8" fill="{{park}}"></rect>
+<sc-for list="{{blocks}}" as="b" hint-placeholder-count="12"><rect x="{{b.x}}" y="{{b.y}}" width="{{b.w}}" height="{{b.h}}" rx="6" fill="{{block}}"></rect></sc-for>
+<path d="M0 150 H1240 M330 0 V420 M960 0 V420 M0 30 L1240 90" fill="none" stroke="{{road}}" stroke-width="10"></path>
+<path d="M180 0 L240 420 M780 0 L840 420 M470 150 V420 M1110 0 V420 M0 250 H330 M960 120 H1240 M330 110 H640" fill="none" stroke="{{road}}" stroke-width="6"></path>
+<path d="M0 200 H1240 M640 0 V420" fill="none" stroke="{{casing}}" stroke-width="26"></path>
+<path d="M0 200 H1240 M640 0 V420" fill="none" stroke="{{major}}" stroke-width="20"></path>
+<path d="M640 430 V200 H1240" fill="none" stroke="{{routeCase}}" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"></path>
+<path d="M640 430 V200 H1240" fill="none" stroke="{{route}}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"></path>
+<circle cx="640" cy="330" r="30" fill="{{route}}" opacity="0.22"></circle>
+<path d="M640 306 L660 352 L640 341 L620 352 Z" fill="{{puck}}" stroke="{{route}}" stroke-width="3" stroke-linejoin="round"></path>
+<text x="1080" y="176" font-size="17" font-weight="700" fill="{{label}}" font-family="Inter, sans-serif">DND Flyway</text>
+<text x="680" y="62" font-size="16" font-weight="700" fill="{{label}}" font-family="Inter, sans-serif" transform="rotate(90 680 62)">Noida Link Rd</text>
+<text x="485" y="92" font-size="15" font-weight="600" fill="{{parkLabel}}" font-family="Inter, sans-serif">Sector 18 Park</text>
+<text x="150" y="350" font-size="16" font-weight="700" fill="{{waterLabel}}" font-family="Inter, sans-serif" font-style="italic">Yamuna</text>
+</svg>
+<div style="position: absolute; left: {{ovX}}px; top: {{ovTop}}px; display: flex; align-items: center; gap: 12px; padding: 10px 18px 10px 10px; border-radius: 16px; background: {{card}}; box-shadow: 0 6px 20px rgba(0,0,0,0.18)">
+<div style="width: 56px; height: 56px; border-radius: 14px; background: {{fill}}; display: flex; align-items: center; justify-content: center">
+<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="{{onFill}}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21V11a3 3 0 0 1 3-3h10"></path><path d="M15 4l4 4-4 4"></path></svg>
+</div>
+<div>
+<div style="font-size: 34px; font-weight: 800; line-height: 1; font-style: {{fontStyle}}">300 m</div>
+<div style="font-size: 17px; font-weight: 600; color: {{muted}}; margin-top: 4px">Right onto DND Flyway</div>
+</div>
+</div>
+<div style="position: absolute; right: {{slRight}}px; top: {{slTop}}px; width: 58px; height: 58px; border-radius: 50%; background: #FFFFFF; border: 6px solid #D62C1A; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-family: Inter, sans-serif; font-size: 22px; font-weight: 800; color: #111111">60</div>
+<div style="position: absolute; left: 12px; bottom: 12px; display: flex; align-items: baseline; gap: 12px; padding: 8px 16px; border-radius: 14px; background: {{card}}; box-shadow: 0 6px 20px rgba(0,0,0,0.18)">
+<span style="font-size: 26px; font-weight: 800; color: {{accent}}; font-style: {{fontStyle}}">4:52 PM</span>
+<span style="font-size: 18px; font-weight: 700; color: {{muted}}">22 min · 12.4 km</span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"boxH":{"editor":null,"default":406},"radius":{"editor":null,"default":"22px"},"font":{"editor":null,"default":"Inter, sans-serif"},"fontStyle":{"editor":null,"default":"normal"},"ovTop":{"editor":null,"default":12},"ovX":{"editor":null,"default":12},"slTop":{"editor":null,"default":12},"slRight":{"editor":null,"default":12},"$preview":{"width":424,"height":406}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const c = dark
+      ? { land: '#121510', block: '#191D16', road: '#262C22', casing: '#0B0D09', major: '#3A4234', park: '#15261A', water: '#0F2236', label: '#A2AC9C', parkLabel: '#7FB98A', waterLabel: '#6F9CC7', route: '#B8F23C', routeCase: '#0A0B0A', puck: '#FFFFFF', card: '#161915', text: '#F3F6EF', muted: '#A2AC9C', fill: '#B8F23C', onFill: '#0A0B0A', accent: '#B8F23C' }
+      : { land: '#EEF1EA', block: '#E2E7DB', road: '#FFFFFF', casing: '#D2D9CA', major: '#FFFFFF', park: '#CFE8C4', water: '#B7D7F0', label: '#4E584A', parkLabel: '#3B7A2E', waterLabel: '#2D6A9F', route: '#7CC40F', routeCase: '#2E5200', puck: '#0E110C', card: '#FFFFFF', text: '#0E110C', muted: '#525C4C', fill: '#A6E62E', onFill: '#0E110C', accent: '#3F7600' };
+    const blocks = [];
+    [[20, 40], [360, 20], [690, 20], [990, 100], [20, 230], [360, 230], [690, 230], [1000, 220]].forEach(([x, y], i) => {
+      blocks.push({ x, y, w: 260 - (i % 3) * 30, h: 40 + (i % 2) * 14 });
+      blocks.push({ x: x + 10, y: y + 66, w: 120, h: 30 });
+    });
+    return Object.assign({}, c, {
+      blocks,
+      boxH: this.props.boxH ?? 406,
+      radius: this.props.radius ?? '22px',
+      font: this.props.font ?? 'Inter, sans-serif',
+      fontStyle: this.props.fontStyle ?? 'normal',
+      ovTop: this.props.ovTop ?? 12, ovX: this.props.ovX ?? 12, slTop: this.props.slTop ?? 12, slRight: this.props.slRight ?? 12
+    });
+  }
+}
+</script>
+</body>
+</html>

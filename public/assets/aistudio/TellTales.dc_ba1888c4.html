@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tell-tale bar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 100%; height: 48px; display: flex; align-items: center; gap: 12px; font-family: {{font}}; color: {{text}}; background: {{ground}}">
+<div style="flex: 1; display: flex; align-items: center; gap: 14px">
+<svg width="40" height="40" viewBox="0 0 24 24" role="img" aria-label="Left indicator"><path d="M10 3L1 12l9 9v-5.5h13v-7H10z" fill="{{cLeft}}"></path></svg>
+<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="{{cLow}}" stroke-width="2" stroke-linecap="round" role="img" aria-label="Low beam"><path d="M13 5c4.5 0 8 3 8 7s-3.5 7-8 7c-1.5 0-2.2-3-2.2-7S11.5 5 13 5z"></path><path d="M8 7L2 9.5M8 11.5L2 14M8 16L2 18.5"></path></svg>
+<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="{{cHigh}}" stroke-width="2" stroke-linecap="round" role="img" aria-label="High beam"><path d="M13 5c4.5 0 8 3 8 7s-3.5 7-8 7c-1.5 0-2.2-3-2.2-7S11.5 5 13 5z" fill="{{cHigh}}"></path><path d="M8 7H2M8 10.3H2M8 13.6H2M8 17H2"></path></svg>
+<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="{{cPark}}" stroke-width="2" stroke-linecap="round" role="img" aria-label="Parking lights"><path d="M9.5 7.5a4.5 4.5 0 0 0 0 9z"></path><path d="M14.5 7.5a4.5 4.5 0 0 1 0 9z"></path><path d="M5 8L2 6.5M4.5 12h-3M5 16l-3 1.5M19 8l3-1.5M19.5 12h3M19 16l3 1.5"></path></svg>
+<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="{{cFog}}" stroke-width="2" stroke-linecap="round" role="img" aria-label="Front fog lamps"><path d="M14 5c4.2 0 7 3 7 7s-2.8 7-7 7c-1.4 0-2-3-2-7s.6-7 2-7z"></path><path d="M10 8H3M10 12H3M10 16H3"></path><path d="M7 4c-1.6 2.6 1.6 5.4 0 8s1.6 5.4 0 8"></path></svg>
+<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="{{cBelt}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Seatbelt"><circle cx="12" cy="4" r="2.2"></circle><path d="M8 21v-6l-1-5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2l-1 5v6"></path><path d="M9 8l7 9"></path></svg>
+<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="{{cBrake}}" stroke-width="2" stroke-linecap="round" role="img" aria-label="Parking brake"><circle cx="12" cy="12" r="7"></circle><path d="M3.5 6a10 10 0 0 0 0 12M20.5 6a10 10 0 0 1 0 12"></path><text x="12" y="15.6" text-anchor="middle" font-size="10" font-weight="800" fill="{{cBrake}}" stroke="none" font-family="Inter, sans-serif">P</text></svg>
+</div>
+<div style="flex: none; display: flex; align-items: baseline; gap: 22px; font-size: 30px; font-weight: 700; font-style: {{fontStyle}}">
+<span>4:30 PM</span><span style="color: {{muted}}">20°C</span>
+</div>
+<div style="flex: 1; display: flex; align-items: center; justify-content: flex-end; gap: 14px">
+<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="{{cAirbag}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Airbag"><circle cx="7" cy="4.5" r="2.2"></circle><path d="M6 9v6l4 1 2 5"></path><circle cx="16.5" cy="10" r="4.5"></circle></svg>
+<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="{{cAbs}}" stroke-width="2" stroke-linecap="round" role="img" aria-label="ABS"><circle cx="12" cy="12" r="7"></circle><path d="M3.5 6a10 10 0 0 0 0 12M20.5 6a10 10 0 0 1 0 12"></path><text x="12" y="14.4" text-anchor="middle" font-size="6.6" font-weight="800" fill="{{cAbs}}" stroke="none" font-family="Inter, sans-serif">ABS</text></svg>
+<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="{{cBatt}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Battery fault"><path d="M3 7h18v12H3z"></path><path d="M6 4.5h3M15 4.5h3M5.5 13h4M14.5 13h4M16.5 11v4"></path></svg>
+<svg width="38" height="36" viewBox="0 0 26 24" fill="none" stroke="{{cLow}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Low state of charge"><rect x="2" y="7" width="19" height="10" rx="2" stroke="{{cSoc}}"></rect><path d="M23.5 10.5v3" stroke="{{cSoc}}"></path><rect x="4.5" y="9.5" width="3.5" height="5" fill="{{cSoc}}" stroke="none"></rect></svg>
+<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="{{cWarn}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="EV system warning"><path d="M12 3L22.5 20.5h-21z"></path><path d="M12 9.5v5M12 17.6v.1"></path></svg>
+<div style="padding: 2px 10px; border-radius: 8px; border: 2px solid {{cReady}}; color: {{cReady}}; font-size: 18px; font-weight: 800; letter-spacing: 1px; font-family: Inter, sans-serif">READY</div>
+<svg width="40" height="40" viewBox="0 0 24 24" role="img" aria-label="Right indicator"><path d="M14 3l9 9-9 9v-5.5H1v-7h13z" fill="{{cRight}}"></path></svg>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"indicator":{"editor":"enum","options":["Off","Left","Right","Hazard"],"default":"Off"},"highBeam":{"editor":"boolean","default":false},"belt":{"editor":"boolean","default":false},"gear":{"editor":"enum","options":["P","N","D","R"],"default":"P"},"battery":{"editor":"int","default":70},"bulbCheck":{"editor":"boolean","default":true},"font":{"editor":null,"default":"Inter, sans-serif"},"fontStyle":{"editor":null,"default":"normal"},"ground":{"editor":null,"default":"transparent"},"$preview":{"width":1232,"height":48}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const ind = this.props.indicator ?? 'Off';
+    const all = this.props.bulbCheck ?? true;
+    const gear = this.props.gear ?? 'P';
+    const batt = this.props.battery ?? 70;
+    const c = dark
+      ? { text: '#F3F6EF', muted: '#A2AC9C', off: '#30362D', green: '#2BD96B', blue: '#3D8BFF', amber: '#FFB020', red: '#FF5A47' }
+      : { text: '#0E110C', muted: '#525C4C', off: '#CCD3C4', green: '#13883E', blue: '#1F5FD6', amber: '#B86E00', red: '#C92A1A' };
+    const on = (lit, col) => (lit || all) ? col : c.off;
+    return {
+      text: c.text, muted: c.muted,
+      font: this.props.font ?? 'Inter, sans-serif',
+      fontStyle: this.props.fontStyle ?? 'normal',
+      ground: this.props.ground ?? 'transparent',
+      cLeft: on(ind === 'Left' || ind === 'Hazard', c.green),
+      cRight: on(ind === 'Right' || ind === 'Hazard', c.green),
+      cLow: c.green,
+      cHigh: on(this.props.highBeam ?? false, c.blue),
+      cPark: on(false, c.green),
+      cFog: on(false, c.green),
+      cBelt: on(!(this.props.belt ?? false), c.red),
+      cBrake: on(gear === 'P', c.red),
+      cAirbag: on(false, c.red),
+      cAbs: on(false, c.amber),
+      cBatt: on(false, c.red),
+      cSoc: on(batt < 20, c.amber),
+      cWarn: on(false, c.amber),
+      cReady: c.green
+    };
+  }
+}
+</script>
+</body>
+</html>

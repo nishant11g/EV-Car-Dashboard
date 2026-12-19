@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Battery info panel</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 100%; height: {{boxH}}px; box-sizing: border-box; padding: {{pad}}; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; font-family: {{font}}; color: {{text}}">
+<div style="display: flex; justify-content: space-between; align-items: center">
+<div style="font-size: 20px; font-weight: 700; color: {{muted}}; font-style: {{fontStyle}}">Battery info</div>
+<div style="padding: 3px 12px; border-radius: 999px; background: {{statusBg}}; color: {{statusText}}; font-size: 16px; font-weight: 800">{{status}}</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<div>
+<div style="font-size: 15px; font-weight: 600; color: {{muted}}">SoC · charge</div>
+<div style="font-size: 68px; font-weight: 800; line-height: 1; font-style: {{fontStyle}}; color: {{socCol}}">{{batt}}<span style="font-size: 28px">%</span></div>
+</div>
+<div>
+<div style="font-size: 15px; font-weight: 600; color: {{muted}}">SoH · health</div>
+<div style="font-size: 68px; font-weight: 800; line-height: 1; font-style: {{fontStyle}}">96<span style="font-size: 28px">%</span></div>
+</div>
+</div>
+<div style="display: flex; gap: 4px; height: 14px">
+<sc-for list="{{cells}}" as="s" hint-placeholder-count="10"><div style="flex: 1; border-radius: 3px; background: {{s.c}}"></div></sc-for>
+</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px">
+<div style="border-radius: 12px; background: {{tile}}; padding: 8px 10px"><div style="font-size: 14px; font-weight: 600; color: {{muted}}">Pack °C</div><div style="font-size: 28px; font-weight: 800; line-height: 1.15">31</div></div>
+<div style="border-radius: 12px; background: {{tile}}; padding: 8px 10px"><div style="font-size: 14px; font-weight: 600; color: {{muted}}">Volts</div><div style="font-size: 28px; font-weight: 800; line-height: 1.15">{{volt}}</div></div>
+<div style="border-radius: 12px; background: {{tile}}; padding: 8px 10px"><div style="font-size: 14px; font-weight: 600; color: {{muted}}">Amps</div><div style="font-size: 28px; font-weight: 800; line-height: 1.15">{{amps}}</div></div>
+<div style="border-radius: 12px; background: {{tile}}; padding: 8px 10px"><div style="font-size: 14px; font-weight: 600; color: {{muted}}">kWh left</div><div style="font-size: 28px; font-weight: 800; line-height: 1.15">{{kwh}}</div></div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"battery":{"editor":"int","default":70},"gear":{"editor":"enum","options":["P","N","D","R"],"default":"P"},"speed":{"editor":"int","default":0},"font":{"editor":null,"default":"Inter, sans-serif"},"fontStyle":{"editor":null,"default":"normal"},"pad":{"editor":null,"default":"18px 20px"},"boxH":{"editor":null,"default":318},"$preview":{"width":400,"height":318}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const batt = this.props.battery ?? 70;
+    const gear = this.props.gear ?? 'P';
+    const speed = this.props.speed ?? 0;
+    const c = dark
+      ? { text: '#F3F6EF', muted: '#A2AC9C', tile: 'rgba(255,255,255,0.07)', off: '#30362D', fill: '#B8F23C', onFill: '#0A0B0A', warn: '#FF5A47' }
+      : { text: '#0E110C', muted: '#525C4C', tile: 'rgba(0,0,0,0.05)', off: '#D5DBCD', fill: '#A6E62E', onFill: '#0E110C', warn: '#C92A1A' };
+    const low = batt < 20;
+    const moving = (gear === 'D' || gear === 'R') && speed > 0;
+    const lit = Math.round(batt / 10);
+    return {
+      text: c.text, muted: c.muted, tile: c.tile, batt,
+      font: this.props.font ?? 'Inter, sans-serif',
+      fontStyle: this.props.fontStyle ?? 'normal',
+      pad: this.props.pad ?? '18px 20px',
+      boxH: this.props.boxH ?? 318,
+      status: low ? 'Low · charge soon' : 'Healthy',
+      statusBg: low ? c.warn : c.fill,
+      statusText: low ? '#FFFFFF' : c.onFill,
+      socCol: low ? c.warn : c.text,
+      cells: Array.from({ length: 10 }, (_, i) => ({ c: i < lit ? (low ? c.warn : c.fill) : c.off })),
+      volt: Math.round(320 + batt * 0.5),
+      amps: moving ? '−' + Math.round(6 + speed * 0.9) : '0',
+      kwh: (batt / 100 * 14).toFixed(1)
+    };
+  }
+}
+</script>
+</body>
+</html>

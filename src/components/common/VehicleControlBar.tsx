@@ -32,6 +32,7 @@ interface VehicleControlBarProps {
   onToggleLeftIndicator: () => void;
   onToggleRightIndicator: () => void;
   onToggleHazards: () => void;
+  onToggleHeadlights: () => void;
   onToggleHighBeam: () => void;
   onToggleFogLamps: () => void;
   onToggleSeatbelt: () => void;
@@ -54,6 +55,7 @@ export const VehicleControlBar: React.FC<VehicleControlBarProps> = ({
   onToggleLeftIndicator,
   onToggleRightIndicator,
   onToggleHazards,
+  onToggleHeadlights,
   onToggleHighBeam,
   onToggleFogLamps,
   onToggleSeatbelt,
@@ -147,8 +149,9 @@ export const VehicleControlBar: React.FC<VehicleControlBarProps> = ({
               ? 'bg-amber-100 text-amber-800 border border-amber-300 font-bold'
               : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
           }`}
+          title="Parking / Hazard Flasher Lights"
         >
-          HAZ
+          PARK/HAZ
         </button>
         <button
           onClick={onToggleRightIndicator}
@@ -159,6 +162,18 @@ export const VehicleControlBar: React.FC<VehicleControlBarProps> = ({
           }`}
         >
           R &gt;&gt;
+        </button>
+        <button
+          onClick={onToggleHeadlights}
+          className={`px-1.5 py-1 rounded text-[10px] font-gauge flex items-center gap-1 ${
+            telltales.lowBeam || telltales.highBeam
+              ? 'bg-emerald-600 text-white border border-emerald-400 font-bold'
+              : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+          }`}
+          title="Headlights ON (Dark Theme) / OFF (Light Theme)"
+        >
+          <Lightbulb className="w-3 h-3" />
+          <span>LIGHTS</span>
         </button>
         <button
           onClick={onToggleHighBeam}

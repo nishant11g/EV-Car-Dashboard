@@ -5,7 +5,12 @@
  */
 
 import React, { useState } from 'react';
-import { DriveMode, RegenLevel } from '../../types/telemetry';
+import {
+  COCKPIT_CLUSTER_THEMES,
+  CockpitClusterTheme,
+  DriveMode,
+  RegenLevel,
+} from '../../types/telemetry';
 import { useTheme } from '../../context/ThemeContext';
 import {
   ArrowLeft,
@@ -17,23 +22,36 @@ import {
   Car,
   Check,
   Sparkles,
-  Sliders
+  Sliders,
+  Lightbulb
 } from 'lucide-react';
 
 interface SettingsScreenProps {
   driveMode: DriveMode;
   regenLevel: RegenLevel;
+  cockpitClusterTheme: CockpitClusterTheme;
+  headlightsOn: boolean;
+  autoHeadlightTheme: boolean;
   onBack: () => void;
   onSetDriveMode: (mode: DriveMode) => void;
   onSetRegenLevel: (level: RegenLevel) => void;
+  onSetCockpitClusterTheme: (theme: CockpitClusterTheme) => void;
+  onToggleHeadlights: () => void;
+  onToggleAutoHeadlightTheme: () => void;
 }
 
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   driveMode,
   regenLevel,
+  cockpitClusterTheme,
+  headlightsOn,
+  autoHeadlightTheme,
   onBack,
   onSetDriveMode,
   onSetRegenLevel,
+  onSetCockpitClusterTheme,
+  onToggleHeadlights,
+  onToggleAutoHeadlightTheme,
 }) => {
   const { theme, setTheme } = useTheme();
   const isLight = theme === 'light';
@@ -207,6 +225,63 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 </div>
               </button>
             </div>
+
+            {/* Auto Dark/Light Theme linked to Headlights */}
+            <div
+              className={`mt-3 p-3 rounded-xl border flex items-center justify-between gap-2 ${
+                isLight
+                  ? 'bg-[#eae9e3] border-black text-slate-900'
+                  : 'bg-[#070b14] border-white/70 text-slate-100'
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Lightbulb
+                  className={`w-4 h-4 shrink-0 ${
+                    headlightsOn ? 'text-lime-400' : isLight ? 'text-slate-600' : 'text-slate-400'
+                  }`}
+                />
+                <div className="min-w-0">
+                  <div className="text-xs font-gauge font-bold tracking-wide">
+                    AUTO DARK ON HEADLIGHTS
+                  </div>
+                  <div
+                    className={`text-[10px] ${
+                      isLight ? 'text-slate-600' : 'text-slate-400'
+                    }`}
+                  >
+                    Headlights ON → Dark · OFF → Light
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  onClick={onToggleHeadlights}
+                  className={`px-2.5 py-1.5 rounded-lg border text-[10px] font-gauge font-bold transition-colors ${
+                    headlightsOn
+                      ? 'bg-[#a6e62e] border-black text-slate-950'
+                      : isLight
+                      ? 'bg-[#f5f4ef] border-black text-slate-800 hover:bg-[#e1e0d9]'
+                      : 'bg-slate-900 border-white/60 text-slate-300 hover:bg-slate-800'
+                  }`}
+                >
+                  {headlightsOn ? 'LIGHTS: ON' : 'LIGHTS: OFF'}
+                </button>
+                <button
+                  onClick={onToggleAutoHeadlightTheme}
+                  className={`px-2.5 py-1.5 rounded-lg border text-[10px] font-gauge font-bold transition-colors ${
+                    autoHeadlightTheme
+                      ? isLight
+                        ? 'bg-sky-600 border-black text-white'
+                        : 'bg-cyan-500 border-white text-slate-950'
+                      : isLight
+                      ? 'bg-[#f5f4ef] border-black text-slate-700'
+                      : 'bg-slate-900 border-white/60 text-slate-400'
+                  }`}
+                >
+                  {autoHeadlightTheme ? 'AUTO: ON' : 'AUTO: OFF'}
+                </button>
+              </div>
+            </div>
           </div>
 
           {/* Drive Mode Card */}
@@ -308,8 +383,61 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </div>
         </div>
 
-        {/* Display, Sound & Hardware Column */}
+        {/* Display, Cockpit Themes, Sound & Hardware Column */}
         <div className="col-span-6 space-y-3.5">
+          {/* COCKPIT DISPLAY THEME (5 Themes — Names Only) */}
+          <div
+            className={`p-4 rounded-2xl border shadow-sm transition-all ${
+              isLight
+                ? 'bg-[#f5f4ef] border-black'
+                : 'bg-[#0b101c] border-white shadow-md'
+            }`}
+          >
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <Sliders className={`w-4 h-4 ${isLight ? 'text-sky-600' : 'text-cyan-400'}`} />
+                <span
+                  className={`text-xs font-gauge font-bold uppercase tracking-wider ${
+                    isLight ? 'text-slate-600' : 'text-slate-400'
+                  }`}
+                >
+                  COCKPIT DISPLAY THEME
+                </span>
+              </div>
+              <span
+                className={`text-[11px] font-gauge font-bold ${
+                  isLight ? 'text-emerald-700' : 'text-lime-400'
+                }`}
+              >
+                {COCKPIT_CLUSTER_THEMES.find((t) => t.id === cockpitClusterTheme)?.label || 'Lime Pulse'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {COCKPIT_CLUSTER_THEMES.map((item) => {
+                const isSelected = cockpitClusterTheme === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => onSetCockpitClusterTheme(item.id)}
+                    className={`px-3.5 py-3 rounded-xl border flex items-center justify-between gap-2 text-left transition-all whitespace-nowrap ${
+                      isSelected
+                        ? isLight
+                          ? 'bg-[#a6e62e] border-black text-slate-950 shadow-sm font-bold'
+                          : 'bg-[#b8f23c] border-white text-slate-950 shadow-md font-bold'
+                        : isLight
+                        ? 'bg-[#eae9e3] border-black text-slate-800 hover:bg-[#e1e0d9]'
+                        : 'bg-[#070b14] border-white/70 text-slate-200 hover:bg-slate-800'
+                    }`}
+                  >
+                    <span className="font-gauge text-xs font-bold tracking-wide">{item.label}</span>
+                    {isSelected && <Check className="w-4 h-4 shrink-0 text-slate-950" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Display Brightness */}
           <div
             className={`p-4 rounded-2xl border shadow-sm transition-all ${

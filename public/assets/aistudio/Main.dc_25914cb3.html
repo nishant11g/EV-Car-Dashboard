@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lime Pulse cockpit</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#666}a:hover{color:#333}
+</style>
+</helmet>
+<div style="width: 1280px; height: 480px; box-sizing: border-box; padding: 10px 24px; display: flex; flex-direction: column; gap: 6px; background: {{bg}}; color: {{text}}; font-family: Inter, system-ui, sans-serif; border-radius: 28px; overflow: hidden">
+<dc-import name="TellTales" dark="{{dark}}" indicator="{{indicator}}" high-beam="{{highBeam}}" belt="{{belt}}" gear="{{gear}}" battery="{{batt}}" bulb-check="{{bulbCheck}}" font="'Space Grotesk', Inter, sans-serif" hint-size="1232px,48px"></dc-import>
+<sc-if value="{{notFull}}" hint-placeholder-val="{{ true }}">
+<div style="height: 406px; display: flex; align-items: center; gap: 16px">
+
+<div style="position: relative; width: 400px; height: 400px; flex: none">
+<svg width="400" height="400" viewBox="0 0 400 400" aria-hidden="true" style="position: absolute; left: 0; top: 0">
+<circle cx="200" cy="200" r="184" fill="none" stroke="{{track}}" stroke-width="14" stroke-linecap="round" stroke-dasharray="867.1 2000" transform="rotate(135 200 200)"></circle>
+<circle cx="200" cy="200" r="184" fill="none" stroke="{{battCol}}" stroke-width="14" stroke-linecap="round" stroke-dasharray="{{battLen}} 2000" transform="rotate(135 200 200)"></circle>
+<sc-for list="{{battTicks}}" as="k" hint-placeholder-count="31"><line x1="{{k.x1}}" y1="{{k.y1}}" x2="{{k.x2}}" y2="{{k.y2}}" stroke="{{k.c}}" stroke-width="{{k.w}}" stroke-linecap="round"></line></sc-for>
+<circle cx="200" cy="200" r="128" fill="{{panel}}" stroke="{{track}}" stroke-width="2"></circle>
+</svg>
+<div style="position: absolute; left: 0; top: 0; width: 400px; height: 400px; display: flex; flex-direction: column; align-items: center; justify-content: center">
+<div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 128px; line-height: 1; letter-spacing: -4px">{{speed}}</div>
+<div style="font-size: 24px; font-weight: 600; color: {{muted}}; margin-top: 4px">km/h</div>
+</div>
+<div style="position: absolute; left: 44px; top: 330px; font-size: 26px; font-weight: 700; color: {{muted}}">E</div>
+<div style="position: absolute; right: 44px; top: 330px; font-size: 26px; font-weight: 700; color: {{muted}}">F</div>
+<div style="position: absolute; left: 0; right: 0; top: 344px; display: flex; justify-content: center">
+<div style="display: flex; align-items: center; gap: 8px; padding: 6px 16px; border-radius: 999px; background: {{fill}}; color: {{onFill}}; font-weight: 700; font-size: 22px">
+<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="17" height="10" rx="2"></rect><path d="M22 11v2"></path><path d="M11 9l-2 3h4l-2 3"></path></svg>{{socPrefix}}{{batt}}%</div>
+</div>
+</div>
+
+<sc-if value="{{isStd}}" hint-placeholder-val="{{ true }}">
+<div style="width: 400px; height: 406px; flex: none; display: flex; flex-direction: column; gap: 10px">
+<div style="position: relative; height: 318px; border-radius: 22px; overflow: hidden; background: {{panel}}; border: 2px solid {{track}}">
+<sc-if value="{{isBattery}}" hint-placeholder-val="{{ true }}">
+<dc-import name="BatteryInfo" box-h="{{ 314 }}" dark="{{dark}}" battery="{{batt}}" gear="{{gear}}" speed="{{speed}}" font="'Space Grotesk', Inter, sans-serif" hint-size="100%,314px"></dc-import>
+</sc-if>
+<sc-if value="{{isEnergy}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="font-size: 18px; font-weight: 600; color: {{muted}}">Energy · last 7 trips</div>
+<div style="display: flex; align-items: flex-end; gap: 14px; height: 150px">
+<sc-for list="{{bars}}" as="b" hint-placeholder-count="7"><div style="flex: 1; height: {{b.h}}px; border-radius: 8px; background: {{b.c}}"></div></sc-for>
+</div>
+<div style="display: flex; justify-content: space-between; font-size: 20px; font-weight: 700"><span>Regen +1.2 kWh</span><span style="color: {{accent}}">Eco</span></div>
+</div>
+</sc-if>
+<sc-if value="{{isMedia}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; padding: 24px; display: flex; flex-direction: column; justify-content: center; gap: 14px">
+<div style="font-size: 18px; font-weight: 600; color: {{muted}}">Radio</div>
+<div style="font-family: 'Space Grotesk', sans-serif; font-size: 64px; font-weight: 700; line-height: 1">FM 98.3</div>
+<div style="height: 8px; border-radius: 4px; background: {{track}}"><div style="width: 45%; height: 8px; border-radius: 4px; background: {{fill}}"></div></div>
+<div style="font-size: 20px; font-weight: 600">Phone connected</div>
+</div>
+</sc-if>
+<div style="position: absolute; left: 50%; bottom: 5px; transform: translateX(-50%); display: flex; gap: 6px">
+<sc-for list="{{modes}}" as="m" hint-placeholder-count="3"><div style="width: {{m.w}}px; height: 10px; border-radius: 5px; background: {{m.c}}"></div></sc-for>
+</div>
+</div>
+
+<div style="height: 78px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<div style="border-radius: 16px; background: {{panel}}; padding: 8px 12px"><div style="font-size: 14px; font-weight: 600; color: {{muted}}">Avg</div><div style="font-size: 24px; font-weight: 700">92 <span style="font-size: 15px">Wh/km</span></div></div>
+<div style="border-radius: 16px; background: {{panel}}; padding: 8px 12px"><div style="font-size: 14px; font-weight: 600; color: {{muted}}">Trip</div><div style="font-size: 24px; font-weight: 700">42.6 <span style="font-size: 15px">km</span></div></div>
+<div style="border-radius: 16px; background: {{panel}}; padding: 8px 12px"><div style="font-size: 14px; font-weight: 600; color: {{muted}}">ODO</div><div style="font-size: 24px; font-weight: 700">1,248 <span style="font-size: 15px">km</span></div></div>
+</div>
+</div>
+
+</sc-if>
+<sc-if value="{{isSplit}}" hint-placeholder-val="{{ false }}">
+<div style="width: 400px; height: 406px; flex: none">
+<dc-import name="NavMap" dark="{{dark}}" box-h="{{ 406 }}" radius="22px" font="'Space Grotesk', Inter, sans-serif" font-style="normal" hint-size="400px,406px"></dc-import>
+</div>
+</sc-if>
+<div style="position: relative; width: 400px; height: 400px; flex: none">
+<svg width="400" height="400" viewBox="0 0 400 400" aria-hidden="true" style="position: absolute; left: 0; top: 0">
+<circle cx="200" cy="200" r="184" fill="none" stroke="{{track}}" stroke-width="14" stroke-linecap="round" stroke-dasharray="867.1 2000" transform="rotate(135 200 200)"></circle>
+<circle cx="200" cy="200" r="184" fill="none" stroke="{{accent}}" stroke-width="14" stroke-linecap="round" stroke-dasharray="364.2 2000" transform="rotate(135 200 200)"></circle>
+<sc-for list="{{tempTicks}}" as="k" hint-placeholder-count="31"><line x1="{{k.x1}}" y1="{{k.y1}}" x2="{{k.x2}}" y2="{{k.y2}}" stroke="{{k.c}}" stroke-width="{{k.w}}" stroke-linecap="round"></line></sc-for>
+<circle cx="200" cy="200" r="128" fill="{{panel}}" stroke="{{track}}" stroke-width="2"></circle>
+<circle cx="200" cy="200" r="128" fill="none" stroke="{{fill}}" stroke-width="8" stroke-linecap="round" stroke-dasharray="{{powerLen}} 2000" transform="rotate(135 200 200)"></circle>
+</svg>
+<div style="position: absolute; left: 0; top: 0; width: 400px; height: 400px; display: flex; flex-direction: column; align-items: center; justify-content: center">
+<sc-if value="{{isSplit}}" hint-placeholder-val="{{ false }}"><div style="font-size: 22px; font-weight: 700; color: {{accent}}; margin-bottom: 2px">SoH 96%</div></sc-if>
+<div style="font-size: 20px; font-weight: 600; color: {{muted}}">Power {{power}}%</div>
+<div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 116px; line-height: 1; color: {{accent}}">{{gear}}</div>
+<div style="font-size: 26px; font-weight: 700">Range {{range}} km</div>
+</div>
+<div style="position: absolute; left: 44px; top: 330px; font-size: 26px; font-weight: 700; color: {{muted}}">C</div>
+<div style="position: absolute; right: 44px; top: 330px; font-size: 26px; font-weight: 700; color: {{muted}}">H</div>
+<div style="position: absolute; left: 0; right: 0; top: 344px; display: flex; justify-content: center; gap: 6px">
+<sc-for list="{{gears}}" as="g" hint-placeholder-count="4"><div style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700; background: {{g.bg}}; color: {{g.c}}">{{g.g}}</div></sc-for>
+</div>
+</div>
+
+</div>
+</sc-if>
+<sc-if value="{{isFull}}" hint-placeholder-val="{{ false }}">
+<dc-import name="NavFull" dark="{{dark}}" gear="{{gear}}" speed="{{speed}}" battery="{{batt}}" radius="22px" font="'Space Grotesk', Inter, sans-serif" font-style="normal" hint-size="100%,406px"></dc-import>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":true,"section":"Theme"},"console":{"editor":"enum","options":["Battery","Energy","Media"],"default":"Battery","section":"Centre console (external control)"},"indicator":{"editor":"enum","options":["Off","Left","Right","Hazard"],"default":"Off","section":"Tell-tales"},"highBeam":{"editor":"boolean","default":false,"section":"Tell-tales"},"bulbCheck":{"editor":"boolean","default":true,"section":"Tell-tales"},"layout":{"editor":"enum","options":["Standard","Nav split","Nav full"],"default":"Standard","section":"Layout"},"gear":{"editor":"enum","options":["P","N","D","R"],"default":"P","section":"Drive"},"speed":{"editor":"range","min":0,"max":120,"step":1,"default":0,"unit":"km/h","section":"Drive"},"battery":{"editor":"range","min":0,"max":100,"step":1,"default":70,"unit":"%","section":"Drive"},"belt":{"editor":"boolean","default":false,"section":"Warnings"},"$preview":{"width":1280,"height":480}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark ?? true;
+    const gear = this.props.gear ?? 'P';
+    const mode = this.props.console ?? 'Battery';
+    const speed = this.props.speed ?? 0;
+    const batt = this.props.battery ?? 70;
+    const belt = this.props.belt ?? false;
+    const layout = this.props.layout ?? 'Standard';
+    const t = dark
+      ? { bg: '#0A0B0A', panel: '#161915', text: '#F3F6EF', muted: '#A2AC9C', track: '#262B23', off: '#3B4237', accent: '#B8F23C', fill: '#B8F23C', onFill: '#0A0B0A', warn: '#FF5A47', mapBg: '#111411', road: '#2C3228' }
+      : { bg: '#F4F6F1', panel: '#FFFFFF', text: '#0E110C', muted: '#525C4C', track: '#DDE3D6', off: '#B5BEAC', accent: '#467F00', fill: '#A6E62E', onFill: '#0E110C', warn: '#C92A1A', mapBg: '#E6EBDF', road: '#FFFFFF' };
+    const f = Math.max(0, Math.min(1, batt / 100));
+    const low = batt < 20;
+    const power = (gear === 'D' || gear === 'R') ? Math.min(100, Math.round(8 + speed * 0.55)) : 0;
+    const ticks = (frac, col) => Array.from({ length: 31 }, (_, i) => {
+      const a = (135 + 9 * i) * Math.PI / 180; const major = i % 5 === 0; const r1 = major ? 146 : 154; const r2 = 164;
+      return { x1: (200 + r1 * Math.cos(a)).toFixed(1), y1: (200 + r1 * Math.sin(a)).toFixed(1), x2: (200 + r2 * Math.cos(a)).toFixed(1), y2: (200 + r2 * Math.sin(a)).toFixed(1), w: major ? 4 : 2, c: (frac > 0 && i / 30 <= frac) ? col : t.off };
+    });
+    const modeList = ['Battery', 'Energy', 'Media'];
+    return {
+      isStd: layout === 'Standard', isSplit: layout === 'Nav split', isFull: layout === 'Nav full', notFull: layout !== 'Nav full',
+      socPrefix: layout === 'Nav split' ? 'SoC ' : '', battLabel: layout === 'Nav split' ? 'SoC · battery' : 'Battery', battWord: layout === 'Nav split' ? 'SoC' : 'Battery',
+      ...t, speed, batt, gear, power,
+      range: Math.round(batt * 1.41),
+      battCol: low ? t.warn : t.accent,
+      battLen: (867.1 * f).toFixed(1),
+      powerLen: (603.2 * power / 100).toFixed(1),
+      battTicks: ticks(f, low ? t.warn : t.accent),
+      tempTicks: ticks(0.42, t.accent),
+      dark, indicator: this.props.indicator ?? 'Off', highBeam: this.props.highBeam ?? false, bulbCheck: this.props.bulbCheck ?? true, belt,
+      isBattery: mode === 'Battery', isEnergy: mode === 'Energy', isMedia: mode === 'Media',
+      modes: modeList.map((m) => ({ w: m === mode ? 28 : 10, c: m === mode ? t.fill : t.off })),
+      gears: ['P', 'N', 'D', 'R'].map((g) => ({ g, bg: g === gear ? t.fill : 'transparent', c: g === gear ? t.onFill : t.muted })),
+      bars: [62, 84, 74, 120, 96, 70, 104].map((h, i) => ({ h, c: i === 6 ? t.fill : t.off }))
+    };
+  }
+}
+</script>
+</body>
+</html>

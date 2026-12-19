@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sprint cockpit</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#666}a:hover{color:#333}
+</style>
+</helmet>
+<div style="width: 1280px; height: 480px; box-sizing: border-box; padding: 10px 16px; display: flex; flex-direction: column; gap: 6px; background: {{bg}}; color: {{text}}; font-family: Saira, system-ui, sans-serif; border-radius: 28px; overflow: hidden">
+<dc-import name="TellTales" dark="{{dark}}" indicator="{{indicator}}" high-beam="{{highBeam}}" belt="{{belt}}" gear="{{gear}}" battery="{{batt}}" bulb-check="{{bulbCheck}}" font="Saira, sans-serif" font-style="italic" hint-size="1248px,48px"></dc-import>
+<sc-if value="{{notFull}}" hint-placeholder-val="{{ true }}">
+<div style="height: 406px; display: flex; align-items: center; gap: 8px">
+
+<div style="width: 48px; height: 396px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px">
+<div style="font-size: 18px; font-weight: 800; color: {{battText}}">{{batt}}%</div>
+<div style="font-size: 20px; font-weight: 800; color: {{muted}}">F</div>
+<div style="flex: 1; width: 34px; display: flex; flex-direction: column; gap: 4px">
+<sc-for list="{{battSegs}}" as="s" hint-placeholder-count="15"><div style="flex: 1; background: {{s.c}}; transform: skewY(-8deg)"></div></sc-for>
+</div>
+<div style="font-size: 20px; font-weight: 800; color: {{muted}}">E</div>
+</div>
+
+<div style="position: relative; width: 360px; height: 360px; flex: none">
+<svg width="360" height="360" viewBox="0 0 360 360" aria-hidden="true" style="position: absolute; left: 0; top: 0">
+<sc-for list="{{speedBlades}}" as="k" hint-placeholder-count="41"><line x1="{{k.x1}}" y1="{{k.y1}}" x2="{{k.x2}}" y2="{{k.y2}}" stroke="{{k.c}}" stroke-width="9"></line></sc-for>
+</svg>
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center">
+<div style="font-size: 18px; font-weight: 700; letter-spacing: 3px; color: {{muted}}">SPEED</div>
+<div style="font-size: 124px; font-weight: 800; font-style: italic; line-height: 1">{{speed}}</div>
+<div style="font-size: 24px; font-weight: 700; font-style: italic; color: {{accent}}">KM/H</div>
+<sc-if value="{{isSplit}}" hint-placeholder-val="{{ false }}"><div style="margin-top: 8px; padding: 2px 14px; border: 2px solid {{accent}}; font-size: 22px; font-weight: 800; font-style: italic">SOC {{batt}}%</div></sc-if>
+</div>
+</div>
+
+<sc-if value="{{isStd}}" hint-placeholder-val="{{ true }}">
+<div style="width: 400px; height: 406px; flex: none; display: flex; flex-direction: column; gap: 10px">
+<div style="position: relative; height: 316px; background: {{edge}}; clip-path: polygon(24px 0, 100% 0, 100% calc(100% - 24px), calc(100% - 24px) 100%, 0 100%, 0 24px)">
+<div style="position: absolute; inset: 2px; background: {{panel}}; clip-path: polygon(23px 0, 100% 0, 100% calc(100% - 23px), calc(100% - 23px) 100%, 0 100%, 0 23px)">
+<sc-if value="{{isBattery}}" hint-placeholder-val="{{ true }}">
+<dc-import name="BatteryInfo" box-h="{{ 312 }}" pad="18px 24px 20px" dark="{{dark}}" battery="{{batt}}" gear="{{gear}}" speed="{{speed}}" font="Saira, sans-serif" font-style="italic" hint-size="100%,312px"></dc-import>
+</sc-if>
+<sc-if value="{{isEnergy}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; padding: 26px; display: flex; flex-direction: column; gap: 12px">
+<div style="font-size: 18px; font-weight: 700; letter-spacing: 3px; color: {{muted}}">ENERGY</div>
+<div style="font-size: 80px; font-weight: 800; font-style: italic; line-height: 1">{{power}}<span style="font-size: 30px">% PWR</span></div>
+<div style="font-size: 24px; font-weight: 700; color: {{accent}}">REGEN +1.2 KWH</div>
+</div>
+</sc-if>
+<sc-if value="{{isMedia}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; padding: 26px; display: flex; flex-direction: column; justify-content: center; gap: 12px">
+<div style="font-size: 18px; font-weight: 700; letter-spacing: 3px; color: {{muted}}">RADIO</div>
+<div style="font-size: 72px; font-weight: 800; font-style: italic; line-height: 1">FM 98.3</div>
+<div style="font-size: 22px; font-weight: 700">PHONE CONNECTED</div>
+</div>
+</sc-if>
+<div style="position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); display: flex; gap: 6px">
+<sc-for list="{{modes}}" as="m" hint-placeholder-count="3"><div style="width: {{m.w}}px; height: 10px; background: {{m.c}}; transform: skewX(-20deg)"></div></sc-for>
+</div>
+</div>
+</div>
+<div style="height: 80px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+<div style="background: {{panel}}; padding: 8px 12px; border-bottom: 3px solid {{fill}}"><div style="font-size: 14px; font-weight: 700; letter-spacing: 2px; color: {{muted}}">AVG WH/KM</div><div style="font-size: 30px; font-weight: 800; font-style: italic; line-height: 1.1">92</div></div>
+<div style="background: {{panel}}; padding: 8px 12px; border-bottom: 3px solid {{fill}}"><div style="font-size: 14px; font-weight: 700; letter-spacing: 2px; color: {{muted}}">TRIP KM</div><div style="font-size: 30px; font-weight: 800; font-style: italic; line-height: 1.1">42.6</div></div>
+<div style="background: {{panel}}; padding: 8px 12px; border-bottom: 3px solid {{fill}}"><div style="font-size: 14px; font-weight: 700; letter-spacing: 2px; color: {{muted}}">ODO KM</div><div style="font-size: 30px; font-weight: 800; font-style: italic; line-height: 1.1">1,248</div></div>
+</div>
+</div>
+
+</sc-if>
+<sc-if value="{{isSplit}}" hint-placeholder-val="{{ false }}">
+<div style="width: 400px; height: 406px; flex: none">
+<dc-import name="NavMap" dark="{{dark}}" box-h="{{ 406 }}" radius="0px" font="Saira, sans-serif" font-style="italic" hint-size="400px,406px"></dc-import>
+</div>
+</sc-if>
+<div style="position: relative; width: 360px; height: 360px; flex: none">
+<svg width="360" height="360" viewBox="0 0 360 360" aria-hidden="true" style="position: absolute; left: 0; top: 0">
+<sc-for list="{{powerBlades}}" as="k" hint-placeholder-count="41"><line x1="{{k.x1}}" y1="{{k.y1}}" x2="{{k.x2}}" y2="{{k.y2}}" stroke="{{k.c}}" stroke-width="9"></line></sc-for>
+</svg>
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px">
+<div style="font-size: 20px; font-weight: 700; letter-spacing: 2px; color: {{muted}}">POWER {{power}}%</div>
+<div style="width: 150px; height: 130px; background: {{fill}}; color: {{onFill}}; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); display: flex; align-items: center; justify-content: center; font-size: 100px; font-weight: 800; font-style: italic; line-height: 1">{{gear}}</div>
+<div style="font-size: 26px; font-weight: 800; font-style: italic">RANGE {{range}} KM</div>
+<sc-if value="{{isSplit}}" hint-placeholder-val="{{ false }}"><div style="font-size: 22px; font-weight: 800; font-style: italic; color: {{accent}}">SOH 96%</div></sc-if>
+
+</div>
+<div style="position: absolute; left: 0; right: 0; bottom: 6px; display: flex; justify-content: center; gap: 10px">
+<sc-for list="{{gears}}" as="g" hint-placeholder-count="4"><div style="font-size: 24px; font-weight: 800; font-style: italic; color: {{g.c}}">{{g.g}}</div></sc-for>
+</div>
+</div>
+
+<div style="width: 48px; height: 396px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px">
+<div style="font-size: 18px; font-weight: 800; color: {{muted}}">TEMP</div>
+<div style="font-size: 20px; font-weight: 800; color: {{muted}}">H</div>
+<div style="flex: 1; width: 34px; display: flex; flex-direction: column; gap: 4px">
+<sc-for list="{{tempSegs}}" as="s" hint-placeholder-count="15"><div style="flex: 1; background: {{s.c}}; transform: skewY(8deg)"></div></sc-for>
+</div>
+<div style="font-size: 20px; font-weight: 800; color: {{muted}}">C</div>
+</div>
+
+</div>
+</sc-if>
+<sc-if value="{{isFull}}" hint-placeholder-val="{{ false }}">
+<dc-import name="NavFull" dark="{{dark}}" gear="{{gear}}" speed="{{speed}}" battery="{{batt}}" radius="0px" font="Saira, sans-serif" font-style="italic" hint-size="100%,406px"></dc-import>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":true,"section":"Theme"},"console":{"editor":"enum","options":["Battery","Energy","Media"],"default":"Battery","section":"Centre console (external control)"},"indicator":{"editor":"enum","options":["Off","Left","Right","Hazard"],"default":"Off","section":"Tell-tales"},"highBeam":{"editor":"boolean","default":true,"section":"Tell-tales"},"bulbCheck":{"editor":"boolean","default":true,"section":"Tell-tales"},"layout":{"editor":"enum","options":["Standard","Nav split","Nav full"],"default":"Standard","section":"Layout"},"gear":{"editor":"enum","options":["P","N","D","R"],"default":"D","section":"Drive"},"speed":{"editor":"range","min":0,"max":120,"step":1,"default":72,"unit":"km/h","section":"Drive"},"battery":{"editor":"range","min":0,"max":100,"step":1,"default":70,"unit":"%","section":"Drive"},"belt":{"editor":"boolean","default":true,"section":"Warnings"},"$preview":{"width":1280,"height":480}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark ?? true;
+    const gear = this.props.gear ?? 'D';
+    const mode = this.props.console ?? 'Battery';
+    const speed = this.props.speed ?? 72;
+    const batt = this.props.battery ?? 70;
+    const belt = this.props.belt ?? true;
+    const layout = this.props.layout ?? 'Standard';
+    const t = dark
+      ? { bg: '#050605', panel: '#151815', edge: '#B8F23C', text: '#FFFFFF', muted: '#A3AD9E', off: '#262B23', accent: '#B8F23C', fill: '#B8F23C', onFill: '#050605', warn: '#FF5A47', hot: '#FF9A2E', mapBg: '#0D100C', road: '#262B23' }
+      : { bg: '#F2F4EF', panel: '#FFFFFF', edge: '#0D100B', text: '#0D100B', muted: '#4F594A', off: '#D7DDD0', accent: '#3F7600', fill: '#A6E62E', onFill: '#0D100B', warn: '#C92A1A', hot: '#B85A00', mapBg: '#FFFFFF', road: '#E1E6DA' };
+    const low = batt < 20;
+    const power = (gear === 'D' || gear === 'R') ? Math.min(100, Math.round(8 + speed * 0.55)) : 0;
+    const blades = (frac, col) => Array.from({ length: 41 }, (_, i) => {
+      const a = (135 + 6.75 * i) * Math.PI / 180; const r1 = i % 5 === 0 ? 140 : 148; const r2 = 176;
+      return { x1: (180 + r1 * Math.cos(a)).toFixed(1), y1: (180 + r1 * Math.sin(a)).toFixed(1), x2: (180 + r2 * Math.cos(a)).toFixed(1), y2: (180 + r2 * Math.sin(a)).toFixed(1), c: (frac > 0 && i / 40 <= frac) ? col : t.off };
+    });
+    const bLit = Math.round(batt / 100 * 15);
+    return {
+      isStd: layout === 'Standard', isSplit: layout === 'Nav split', isFull: layout === 'Nav full', notFull: layout !== 'Nav full',
+      socPrefix: layout === 'Nav split' ? 'SoC ' : '', battLabel: layout === 'Nav split' ? 'SoC · battery' : 'Battery', battWord: layout === 'Nav split' ? 'SoC' : 'Battery',
+      ...t, speed, batt, gear, power,
+      range: Math.round(batt * 1.41),
+      battText: low ? t.warn : t.text,
+      speedBlades: blades(Math.min(1, speed / 120), t.fill),
+      powerBlades: blades(power / 100, t.fill),
+      battSegs: Array.from({ length: 15 }, (_, i) => ({ c: (14 - i) < bLit ? (low ? t.warn : t.fill) : t.off })),
+      tempSegs: Array.from({ length: 15 }, (_, i) => ({ c: (14 - i) < 6 ? (i < 4 ? t.hot : t.text) : t.off })),
+      dark, indicator: this.props.indicator ?? 'Off', highBeam: this.props.highBeam ?? true, bulbCheck: this.props.bulbCheck ?? true, belt,
+      isBattery: mode === 'Battery', isEnergy: mode === 'Energy', isMedia: mode === 'Media',
+      modes: ['Battery', 'Energy', 'Media'].map((m) => ({ w: m === mode ? 28 : 12, c: m === mode ? t.fill : t.muted })),
+      gears: ['P', 'N', 'D', 'R'].map((g) => ({ g, c: g === gear ? t.accent : t.muted }))
+    };
+  }
+}
+</script>
+</body>
+</html>

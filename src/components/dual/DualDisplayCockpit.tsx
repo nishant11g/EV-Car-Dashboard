@@ -16,6 +16,9 @@ import {
   TelltaleState,
   ProjectionStatus,
   StreamingMusicApp,
+  CockpitClusterTheme,
+  ClusterNavLayout,
+  COCKPIT_CLUSTER_THEMES,
 } from '../../types/telemetry';
 import { useTheme } from '../../context/ThemeContext';
 import { Flame } from 'lucide-react';
@@ -28,6 +31,8 @@ interface DualDisplayCockpitProps {
   driveMode: DriveMode;
   telltales: TelltaleState;
   projection: ProjectionStatus;
+  cockpitClusterTheme: CockpitClusterTheme;
+  clusterNavLayout: ClusterNavLayout;
   clusterMapsEnabled: boolean;
   systemVolume: number;
   isSystemMuted: boolean;
@@ -37,7 +42,9 @@ interface DualDisplayCockpitProps {
   isFlashing: boolean;
   isPlayingMedia: boolean;
   isIviCrashed: boolean;
+  onSetCockpitClusterTheme: (theme: CockpitClusterTheme) => void;
   onToggleClusterMaps: () => void;
+  onToggleClusterNavFull: () => void;
   onStepVolume: (delta: number) => void;
   onToggleMute: () => void;
   onTogglePlayMedia: () => void;
@@ -63,6 +70,8 @@ export const DualDisplayCockpit: React.FC<DualDisplayCockpitProps> = ({
   driveMode,
   telltales,
   projection,
+  cockpitClusterTheme,
+  clusterNavLayout,
   clusterMapsEnabled,
   systemVolume,
   isSystemMuted,
@@ -72,7 +81,9 @@ export const DualDisplayCockpit: React.FC<DualDisplayCockpitProps> = ({
   isFlashing,
   isPlayingMedia,
   isIviCrashed,
+  onSetCockpitClusterTheme,
   onToggleClusterMaps,
+  onToggleClusterNavFull,
   onStepVolume,
   onToggleMute,
   onTogglePlayMedia,
@@ -115,14 +126,14 @@ export const DualDisplayCockpit: React.FC<DualDisplayCockpitProps> = ({
               alt="Ishmin Motors"
               className="w-3.5 h-3.5 object-contain select-none"
             />
-            <strong className="text-white tracking-wider">CLUSTER · 7.9&quot; NON-TOUCH (MICRO-HDMI)</strong>
+            <strong className="text-white tracking-wider">CLUSTER · 7.0&quot; NON-TOUCH (MICRO-HDMI)</strong>
           </div>
-          <span className="font-mono-telemetry text-cyan-400">
-            {clusterMapsEnabled ? 'MAPS ACTIVE' : 'STANDARD'} · v0.3
+          <span className="font-mono-telemetry text-lime-400">
+            {(COCKPIT_CLUSTER_THEMES.find((t) => t.id === cockpitClusterTheme)?.label || 'Lime Pulse').toUpperCase()} · {clusterNavLayout.toUpperCase()} · v0.3
           </span>
         </div>
 
-        <div className="w-full h-[350px] relative">
+        <div className="w-full h-[450px] relative">
           <InstrumentCluster
             telltales={telltales}
             bms={bms}
@@ -131,6 +142,8 @@ export const DualDisplayCockpit: React.FC<DualDisplayCockpitProps> = ({
             gear={gear}
             driveMode={driveMode}
             isFlashing={isFlashing}
+            cockpitClusterTheme={cockpitClusterTheme}
+            clusterNavLayout={clusterNavLayout}
             clusterMapsEnabled={clusterMapsEnabled}
           />
         </div>
@@ -162,7 +175,7 @@ export const DualDisplayCockpit: React.FC<DualDisplayCockpitProps> = ({
           <span className="font-mono-telemetry text-sky-600">25% | 50% | 25% · emteria.OS</span>
         </div>
 
-        <div className="w-full h-[420px] relative">
+        <div className="w-full h-[450px] relative">
           <IviDashboard
             bms={bms}
             motorTelemetry={motorTelemetry}
@@ -170,6 +183,8 @@ export const DualDisplayCockpit: React.FC<DualDisplayCockpitProps> = ({
             gear={gear}
             driveMode={driveMode}
             projection={projection}
+            cockpitClusterTheme={cockpitClusterTheme}
+            clusterNavLayout={clusterNavLayout}
             clusterMapsEnabled={clusterMapsEnabled}
             systemVolume={systemVolume}
             isSystemMuted={isSystemMuted}
@@ -177,7 +192,9 @@ export const DualDisplayCockpit: React.FC<DualDisplayCockpitProps> = ({
             streamingApp={streamingApp}
             trackIndex={trackIndex}
             isPlayingMedia={isPlayingMedia}
+            onSetCockpitClusterTheme={onSetCockpitClusterTheme}
             onToggleClusterMaps={onToggleClusterMaps}
+            onToggleClusterNavFull={onToggleClusterNavFull}
             onStepVolume={onStepVolume}
             onToggleMute={onToggleMute}
             onTogglePlayMedia={onTogglePlayMedia}

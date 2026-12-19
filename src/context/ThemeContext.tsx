@@ -46,7 +46,9 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         document.documentElement.classList.add('theme-dark');
         document.documentElement.classList.remove('theme-light');
       }
-      window.IshminNativeBridge?.setOpenHeadunitNightMode?.(theme === 'dark' ? 'night' : 'day');
+      const clusterTheme = localStorage.getItem('ishmin_cockpit_cluster_theme') || 'Main';
+      const navLayout = localStorage.getItem('ishmin_cluster_nav_layout') || 'Standard';
+      (window as any).IshminNativeBridge?.syncClusterDisplay?.(clusterTheme, navLayout, theme);
     } catch {
       // ignore
     }
@@ -58,8 +60,18 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setThemeState(e.newValue);
       }
     };
+    const handleClusterSync = (e: Event) => {
+      const detail = (e as CustomEvent<{ colorMode?: string }>).detail;
+      if (detail?.colorMode === 'light' || detail?.colorMode === 'dark') {
+        setThemeState(detail.colorMode);
+      }
+    };
     window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
+    window.addEventListener('ishmin-cluster-sync', handleClusterSync);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('ishmin-cluster-sync', handleClusterSync);
+    };
   }, []);
 
   const toggleTheme = () => {

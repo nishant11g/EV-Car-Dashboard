@@ -101,6 +101,24 @@ public class ClusterPresentation extends Presentation {
         clusterWebView.loadUrl(baseUrl + "/?mode=cluster_standalone");
     }
 
+    public void applyClusterSync(String payloadJson) {
+        handler.post(() -> {
+            if (clusterWebView == null || payloadJson == null) {
+                return;
+            }
+            try {
+                String js = "(function(){var d=" + payloadJson + ";"
+                    + "try{if(d.clusterTheme)localStorage.setItem('ishmin_cockpit_cluster_theme',d.clusterTheme);"
+                    + "if(d.navLayout)localStorage.setItem('ishmin_cluster_nav_layout',d.navLayout);"
+                    + "if(d.colorMode)localStorage.setItem('ishmin_cockpit_theme',d.colorMode);}catch(e){}"
+                    + "window.dispatchEvent(new CustomEvent('ishmin-cluster-sync',{detail:d}));})();";
+                clusterWebView.evaluateJavascript(js, null);
+            } catch (Exception ignored) {
+                // ignore if WebView is mid-teardown
+            }
+        });
+    }
+
     private void signalReadyOnce() {
         if (readyNotified) {
             return;

@@ -6,10 +6,11 @@
  *  - Display 1 (7.9" Micro-HDMI Non-Touch): Fullscreen Digital Instrument Cluster via ClusterPresentation (?mode=cluster_standalone).
  *  - Boot Overlay: Ishmin Fiery Run logo centered on pure black across both displays.
  *  - USB Laptop Admin Console: Unlocks automatically when a Laptop connects over USB.
- *  - USB Phone Android Auto: Automatically launches full-screen Android Auto when a Phone connects over USB.
+ *  - Native Wireless Android Auto (Bluetooth WPP + HFP + AVRCP + TCP:5288) & USB AOA:
+ *    Strictly user-initiated ONLY when clicking the AA / CARPLAY card box (Display 0 only; Cluster isolated).
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { telemetryService } from './services/telemetrySimulator';
 import { InstrumentCluster } from './components/cluster/InstrumentCluster';
@@ -49,15 +50,17 @@ declare global {
       hasSecondaryDisplay: () => boolean;
       isClusterReady: () => boolean;
       scanUsbNow?: () => void;
-      hasExternalAaReceiver?: () => boolean;
-      isOpenHeadunitInstalled?: () => boolean;
-      getExternalAaReceiverName?: () => string;
-      launchExternalAndroidAuto?: () => boolean;
-      startOpenHeadunitWireless?: () => boolean;
-      disconnectOpenHeadunit?: () => void;
-      setOpenHeadunitNightMode?: (mode: 'day' | 'night' | 'auto') => void;
-      getOpenHeadunitSessionState?: () => string;
+      getPairedPhonesJson?: () => string;
+      getAvailableUsbPhoneName?: () => string;
+      getDeviceWifiInfoJson?: () => string;
+      connectPhoneWireless?: (btMac: string, phoneName: string, wifiSsid: string, wifiPass: string) => boolean;
+      connectPhoneUsb?: () => boolean;
+      disconnectPhoneSession?: () => void;
       dialPhoneNumber?: (number: string) => boolean;
+      answerPhoneCall?: () => boolean;
+      hangUpPhoneCall?: () => boolean;
+      sendMediaTransport?: (command: 'PLAY_PAUSE' | 'PLAY' | 'PAUSE' | 'NEXT' | 'PREV') => boolean;
+      syncClusterDisplay?: (clusterTheme: string, navLayout: string, colorMode: string) => void;
     };
     IshminClusterBridge?: {
       notifyClusterReady: () => void;
@@ -66,7 +69,7 @@ declare global {
 }
 
 export default function App() {
-  const { theme } = useTheme();
+  const { theme, setTheme } = useTheme();
   const isLight = theme === 'light';
   const isNativeAndroid = Capacitor.isNativePlatform();
 
@@ -118,6 +121,34 @@ export default function App() {
     };
   }, []);
 
+  // Automatic Dark/Light theme switching from vehicle Headlights state (Headlights ON -> Dark, OFF -> Light)
+  const headlightsOn = telemetryService.isHeadlightsOn();
+  const autoHeadlightTheme = telemetryService.autoHeadlightTheme;
+  const prevHeadlightsRef = useRef<boolean | null>(null);
+
+  useEffect(() => {
+    if (isStandaloneCluster) return;
+    if (!autoHeadlightTheme) {
+      prevHeadlightsRef.current = null;
+      return;
+    }
+    if (prevHeadlightsRef.current === headlightsOn) return;
+    prevHeadlightsRef.current = headlightsOn;
+    setTheme(headlightsOn ? 'dark' : 'light');
+  }, [headlightsOn, autoHeadlightTheme, isStandaloneCluster, setTheme]);
+
+  // Hardware CAN / GPIO headlight signal hook for Raspberry Pi / Android IVI
+  useEffect(() => {
+    const handleHeadlightsEvent = (event: Event) => {
+      const detail = (event as CustomEvent<{ headlightsOn?: boolean }>).detail;
+      if (detail && typeof detail.headlightsOn === 'boolean') {
+        telemetryService.setHeadlights(detail.headlightsOn);
+      }
+    };
+    window.addEventListener('ishmin-headlights-event', handleHeadlightsEvent);
+    return () => window.removeEventListener('ishmin-headlights-event', handleHeadlightsEvent);
+  }, []);
+
   // Listen for native Android USB events from MainActivity.java (USB Laptop Admin & USB Phone Android Auto)
   useEffect(() => {
     const handleUsbEvent = (event: Event) => {
@@ -166,6 +197,11 @@ export default function App() {
           } else {
             try {
               window.IshminNativeBridge?.notifyIviReady?.();
+              window.IshminNativeBridge?.syncClusterDisplay?.(
+                telemetryService.cockpitClusterTheme,
+                telemetryService.clusterNavLayout,
+                localStorage.getItem('ishmin_cockpit_theme') || 'light'
+              );
               setHasSecondaryDisplay(Boolean(window.IshminNativeBridge?.hasSecondaryDisplay?.()));
               if (window.IshminNativeBridge?.isClusterReady?.()) {
                 setIsClusterLoaded(true);
@@ -229,6 +265,52 @@ export default function App() {
     telemetryService.setDriveMode(nextMode);
   };
 
+  const isAnyPhoneConnected =
+    telemetryService.projection.activeType !== 'NONE' &&
+    telemetryService.projection.projectionState === 'ACTIVE_STREAMING';
+
+  const handleTogglePlayMedia = () => {
+    if (isAnyPhoneConnected) {
+      try {
+        window.IshminNativeBridge?.sendMediaTransport?.('PLAY_PAUSE');
+      } catch {
+        // ignore
+      }
+    }
+    telemetryService.togglePlayMedia();
+  };
+
+  const handleNextMedia = () => {
+    if (isAnyPhoneConnected) {
+      try {
+        window.IshminNativeBridge?.sendMediaTransport?.('NEXT');
+      } catch {
+        // ignore
+      }
+    }
+    telemetryService.nextMediaItem();
+  };
+
+  const handlePrevMedia = () => {
+    if (isAnyPhoneConnected) {
+      try {
+        window.IshminNativeBridge?.sendMediaTransport?.('PREV');
+      } catch {
+        // ignore
+      }
+    }
+    telemetryService.prevMediaItem();
+  };
+
+  const handleDisconnectPhoneSession = () => {
+    try {
+      window.IshminNativeBridge?.disconnectPhoneSession?.();
+    } catch {
+      // ignore
+    }
+    telemetryService.disconnectProjection();
+  };
+
   // ==================== DISPLAY 1: 7.9" NON-TOUCH MICRO-HDMI CLUSTER (PURE FULLSCREEN) ====================
   if (isStandaloneCluster) {
     return (
@@ -247,6 +329,8 @@ export default function App() {
           gear={telemetryService.gear}
           driveMode={telemetryService.driveMode}
           isFlashing={telemetryService.getIndicatorFlash()}
+          cockpitClusterTheme={telemetryService.cockpitClusterTheme}
+          clusterNavLayout={telemetryService.clusterNavLayout}
           clusterMapsEnabled={telemetryService.clusterMapsEnabled}
         />
       </div>
@@ -286,6 +370,9 @@ export default function App() {
             onBack={() => setIviScreen('dashboard')}
             ambientTempC={telemetryService.vehicleTrip.ambientTempC}
             projection={telemetryService.projection}
+            clusterNavLayout={telemetryService.clusterNavLayout}
+            onToggleClusterMaps={() => telemetryService.toggleClusterMaps()}
+            onToggleClusterNavFull={() => telemetryService.toggleClusterNavFull()}
           />
         );
       case 'telemetry':
@@ -304,9 +391,17 @@ export default function App() {
           <SettingsScreen
             driveMode={telemetryService.driveMode}
             regenLevel={telemetryService.regenLevel}
+            cockpitClusterTheme={telemetryService.cockpitClusterTheme}
+            headlightsOn={headlightsOn}
+            autoHeadlightTheme={autoHeadlightTheme}
             onBack={() => setIviScreen('dashboard')}
             onSetDriveMode={(m) => telemetryService.setDriveMode(m)}
             onSetRegenLevel={(lvl) => telemetryService.setRegenLevel(lvl)}
+            onSetCockpitClusterTheme={(t) => telemetryService.setCockpitClusterTheme(t)}
+            onToggleHeadlights={() => telemetryService.toggleHeadlights()}
+            onToggleAutoHeadlightTheme={() =>
+              telemetryService.setAutoHeadlightTheme(!telemetryService.autoHeadlightTheme)
+            }
           />
         );
       case 'camera':
@@ -320,7 +415,7 @@ export default function App() {
             onStartAndroidAuto={() => telemetryService.startAndroidAuto()}
             onConnectUsbAndroidAuto={() => telemetryService.connectUsbAndroidAuto('Android Smartphone (USB)')}
             onDisconnectProjection={() => {
-              telemetryService.disconnectProjection();
+              handleDisconnectPhoneSession();
               setIviScreen('dashboard');
             }}
             onSetProjectionMode={(m) => telemetryService.setProjectionMode(m)}
@@ -336,6 +431,8 @@ export default function App() {
             gear={telemetryService.gear}
             driveMode={telemetryService.driveMode}
             projection={telemetryService.projection}
+            cockpitClusterTheme={telemetryService.cockpitClusterTheme}
+            clusterNavLayout={telemetryService.clusterNavLayout}
             clusterMapsEnabled={telemetryService.clusterMapsEnabled}
             systemVolume={telemetryService.systemVolume}
             isSystemMuted={telemetryService.isSystemMuted}
@@ -343,24 +440,19 @@ export default function App() {
             streamingApp={telemetryService.streamingApp}
             trackIndex={telemetryService.trackIndex}
             isPlayingMedia={telemetryService.isPlayingMedia}
+            onSetCockpitClusterTheme={(t) => telemetryService.setCockpitClusterTheme(t)}
             onToggleClusterMaps={() => telemetryService.toggleClusterMaps()}
+            onToggleClusterNavFull={() => telemetryService.toggleClusterNavFull()}
             onStepVolume={(d) => telemetryService.stepSystemVolume(d)}
             onToggleMute={() => telemetryService.toggleSystemMute()}
-            onTogglePlayMedia={() => telemetryService.togglePlayMedia()}
-            onNextMedia={() => telemetryService.nextMediaItem()}
-            onPrevMedia={() => telemetryService.prevMediaItem()}
+            onTogglePlayMedia={handleTogglePlayMedia}
+            onNextMedia={handleNextMedia}
+            onPrevMedia={handlePrevMedia}
             onSelectFmStation={(i) => telemetryService.setFmStation(i)}
             onSelectStreamingApp={(a) => telemetryService.setStreamingApp(a)}
             onStartCarPlay={() => telemetryService.startCarPlay()}
             onStartAndroidAuto={() => telemetryService.startAndroidAuto()}
-            onDisconnectProjection={() => {
-              try {
-                window.IshminNativeBridge?.disconnectOpenHeadunit?.();
-              } catch {
-                // ignore
-              }
-              telemetryService.disconnectProjection();
-            }}
+            onDisconnectProjection={handleDisconnectPhoneSession}
             onNavigateTo={(screen) => setIviScreen(screen)}
             onToggleDriveMode={handleToggleDriveMode}
           />
@@ -471,6 +563,8 @@ export default function App() {
               driveMode={telemetryService.driveMode}
               telltales={telemetryService.telltales}
               projection={telemetryService.projection}
+              cockpitClusterTheme={telemetryService.cockpitClusterTheme}
+              clusterNavLayout={telemetryService.clusterNavLayout}
               clusterMapsEnabled={telemetryService.clusterMapsEnabled}
               systemVolume={telemetryService.systemVolume}
               isSystemMuted={telemetryService.isSystemMuted}
@@ -480,17 +574,19 @@ export default function App() {
               isFlashing={telemetryService.getIndicatorFlash()}
               isPlayingMedia={telemetryService.isPlayingMedia}
               isIviCrashed={telemetryService.isIviCrashed}
+              onSetCockpitClusterTheme={(t) => telemetryService.setCockpitClusterTheme(t)}
               onToggleClusterMaps={() => telemetryService.toggleClusterMaps()}
+              onToggleClusterNavFull={() => telemetryService.toggleClusterNavFull()}
               onStepVolume={(d) => telemetryService.stepSystemVolume(d)}
               onToggleMute={() => telemetryService.toggleSystemMute()}
-              onTogglePlayMedia={() => telemetryService.togglePlayMedia()}
-              onNextMedia={() => telemetryService.nextMediaItem()}
-              onPrevMedia={() => telemetryService.prevMediaItem()}
+              onTogglePlayMedia={handleTogglePlayMedia}
+              onNextMedia={handleNextMedia}
+              onPrevMedia={handlePrevMedia}
               onSelectFmStation={(i) => telemetryService.setFmStation(i)}
               onSelectStreamingApp={(a) => telemetryService.setStreamingApp(a)}
               onStartCarPlay={() => telemetryService.startCarPlay()}
               onStartAndroidAuto={() => telemetryService.startAndroidAuto()}
-              onDisconnectProjection={() => telemetryService.disconnectProjection()}
+              onDisconnectProjection={handleDisconnectPhoneSession}
               onNavigateToIviScreen={(screen) => setIviScreen(screen)}
               onToggleDriveMode={handleToggleDriveMode}
               onRecoverIvi={() => telemetryService.toggleIviCrash()}
@@ -516,6 +612,7 @@ export default function App() {
           onToggleLeftIndicator={() => telemetryService.toggleLeftIndicator()}
           onToggleRightIndicator={() => telemetryService.toggleRightIndicator()}
           onToggleHazards={() => telemetryService.toggleHazardLights()}
+          onToggleHeadlights={() => telemetryService.toggleHeadlights()}
           onToggleHighBeam={() => telemetryService.toggleHighBeam()}
           onToggleFogLamps={() => telemetryService.toggleFogLamps()}
           onToggleSeatbelt={() => telemetryService.toggleSeatbelt()}

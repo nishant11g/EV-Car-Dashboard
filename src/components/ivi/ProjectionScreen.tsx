@@ -1,14 +1,12 @@
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
- * Ishmin Motors EV Cockpit v0.3 - USB Android Auto & Apple CarPlay Head Unit (Display 0 ONLY)
- * Zero dummy contacts, zero fake messages, zero fake routes:
- *  - Displays the REAL connected smartphone name ("<Phone Name> · Connected").
- *  - Hands off live encrypted AAP video + HFP phone calls to Headunit Reloaded / AutoKit strictly on Display 0.
- *  - Provides real interactive Google Maps embed + real touch Dialpad wired to native Android bridge.
+ * Ishmin Motors EV Cockpit v0.3 - Built-In Wireless Android Auto (Bluetooth WPP + HFP + AVRCP + TCP:5288)
+ * Strictly user-initiated on Primary Display 0 ONLY (Cluster on Display 1 remains completely isolated).
+ * Zero external headunit APKs, zero dummy contacts, zero fake tracks.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { ProjectionStatus, StreamingMusicApp } from '../../types/telemetry';
 import { telemetryService } from '../../services/telemetrySimulator';
 import {
@@ -18,15 +16,40 @@ import {
   Navigation,
   Music,
   Phone,
+  PhoneCall,
+  PhoneOff,
   Play,
   Pause,
   SkipBack,
   SkipForward,
   Wifi,
+  Bluetooth,
+  RefreshCw,
   Unplug,
   Search,
-  ExternalLink,
 } from 'lucide-react';
+
+interface PairedBtPhone {
+  name: string;
+  mac: string;
+  isPhone: boolean;
+  connected: boolean;
+}
+
+interface PhoneCallEventDetail {
+  callState: 'IDLE' | 'RINGING' | 'DIALING' | 'ACTIVE';
+  phoneNumber: string;
+  phoneName: string;
+}
+
+interface AaSessionDetail {
+  connected: boolean;
+  stage: string;
+  phoneName: string;
+  phoneMac: string;
+  transport: string;
+  detail: string;
+}
 
 interface ProjectionScreenProps {
   projection: ProjectionStatus;
@@ -41,45 +64,105 @@ interface ProjectionScreenProps {
 
 type AaAppId = 'maps' | 'phone' | 'media';
 
-const STREAMING_APPS: StreamingMusicApp[] = ['Spotify', 'YT Music', 'Amazon Music', 'Gaana'];
+const STREAMING_APPS: StreamingMusicApp[] = ['YouTube Music', 'Amazon Music', 'JioSaavn', 'Spotify'];
 
 export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
   projection,
   onBack,
   onStartCarPlay,
   onStartAndroidAuto,
-  onConnectUsbAndroidAuto,
   onDisconnectProjection,
   onNavigateToTelemetry,
 }) => {
   const isConnected =
     projection.activeType !== 'NONE' && projection.projectionState === 'ACTIVE_STREAMING';
   const connectedPhoneName =
-    projection.deviceModel && projection.deviceModel !== 'Disconnected'
+    projection.deviceModel && projection.deviceModel !== 'Not Connected'
       ? projection.deviceModel
       : projection.activeType === 'CARPLAY'
       ? 'Apple iPhone'
       : 'Android Phone';
 
+  const hasNativeBridge = typeof window !== 'undefined' && Boolean(window.IshminNativeBridge);
+
+  const [pairedPhones, setPairedPhones] = useState<PairedBtPhone[]>([]);
+  const [usbPhoneName, setUsbPhoneName] = useState<string>('');
+  const [wifiSsid, setWifiSsid] = useState<string>('');
+  const [wifiPass, setWifiPass] = useState<string>('');
+  const [piIp, setPiIp] = useState<string>('');
+  const [sessionStatus, setSessionStatus] = useState<string>('');
+
   const [activeApp, setActiveApp] = useState<AaAppId>('maps');
   const [dialInput, setDialInput] = useState<string>('');
   const [dialStatus, setDialStatus] = useState<string>('');
+  const [callState, setCallState] = useState<PhoneCallEventDetail>({
+    callState: 'IDLE',
+    phoneNumber: '',
+    phoneName: '',
+  });
   const [mapInput, setMapInput] = useState<string>('');
   const [mapQuery, setMapQuery] = useState<string>('India');
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
 
+  const refreshDevices = useCallback(() => {
+    try {
+      window.IshminNativeBridge?.scanUsbNow?.();
+      const rawPhones = window.IshminNativeBridge?.getPairedPhonesJson?.();
+      if (rawPhones) {
+        const parsed = JSON.parse(rawPhones);
+        if (Array.isArray(parsed)) {
+          setPairedPhones(parsed);
+        }
+      }
+      const usbName = window.IshminNativeBridge?.getAvailableUsbPhoneName?.() || '';
+      setUsbPhoneName(usbName);
+
+      const rawWifi = window.IshminNativeBridge?.getDeviceWifiInfoJson?.();
+      if (rawWifi) {
+        const info = JSON.parse(rawWifi);
+        if (info.ssid && !wifiSsid) setWifiSsid(info.ssid);
+        if (info.ip) setPiIp(info.ip);
+      }
+    } catch {
+      // ignore in web preview
+    }
+  }, [wifiSsid]);
+
   useEffect(() => {
+    refreshDevices();
+    const onAvail = (e: Event) => {
+      const detail = (e as CustomEvent<{ usbAvailable: boolean; usbPhoneName: string }>).detail;
+      if (detail) setUsbPhoneName(detail.usbAvailable ? detail.usbPhoneName : '');
+    };
+    const onSession = (e: Event) => {
+      const detail = (e as CustomEvent<AaSessionDetail>).detail;
+      if (detail) {
+        setSessionStatus(detail.detail || detail.stage || '');
+      }
+    };
+    const onCall = (e: Event) => {
+      const detail = (e as CustomEvent<PhoneCallEventDetail>).detail;
+      if (detail) setCallState(detail);
+    };
     const onOnline = () => setIsOnline(true);
     const onOffline = () => setIsOnline(false);
+
+    window.addEventListener('ishmin-available-devices', onAvail);
+    window.addEventListener('ishmin-aa-session', onSession);
+    window.addEventListener('ishmin-call-event', onCall);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
+
     return () => {
+      window.removeEventListener('ishmin-available-devices', onAvail);
+      window.removeEventListener('ishmin-aa-session', onSession);
+      window.removeEventListener('ishmin-call-event', onCall);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
     };
-  }, []);
+  }, [refreshDevices]);
 
   useEffect(() => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) return;
@@ -95,21 +178,29 @@ export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
     );
   }, []);
 
-  const hasExternalAaReceiver = (() => {
+  const handleConnectWirelessPhone = (phone: PairedBtPhone) => {
+    setSessionStatus(`Connecting Wireless AA (Bluetooth WPP + HFP) to ${phone.name}...`);
     try {
-      return Boolean(window.IshminNativeBridge?.hasExternalAaReceiver?.());
+      if (window.IshminNativeBridge?.connectPhoneWireless?.(phone.mac, phone.name, wifiSsid, wifiPass)) {
+        return;
+      }
     } catch {
-      return false;
+      // ignore
     }
-  })();
+    telemetryService.connectUsbAndroidAuto(phone.name, 'WIRELESS_BT_WPP');
+  };
 
-  const externalAaName = (() => {
+  const handleConnectUsbPhone = () => {
+    setSessionStatus(`Starting USB AOA handshake with ${usbPhoneName || 'USB Phone'}...`);
     try {
-      return window.IshminNativeBridge?.getExternalAaReceiverName?.() || 'Open Headunit';
+      if (window.IshminNativeBridge?.connectPhoneUsb?.()) {
+        return;
+      }
     } catch {
-      return 'Open Headunit';
+      // ignore
     }
-  })();
+    telemetryService.connectUsbAndroidAuto(usbPhoneName || 'Android Phone (USB)', 'USB_AOA');
+  };
 
   const handleDial = () => {
     const cleaned = dialInput.trim();
@@ -122,7 +213,18 @@ export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
     } catch {
       // ignore
     }
-    setDialStatus('Install OpenHeadunit-4.2.1.apk + USB mic / Bluetooth HFP on Raspberry Pi for live calls.');
+    setDialStatus(`Pair ${connectedPhoneName} with Bluetooth HFP on Raspberry Pi to place calls.`);
+  };
+
+  const handleMediaCommand = (cmd: 'PLAY_PAUSE' | 'NEXT' | 'PREV') => {
+    try {
+      window.IshminNativeBridge?.sendMediaTransport?.(cmd);
+    } catch {
+      // ignore
+    }
+    if (cmd === 'PLAY_PAUSE') telemetryService.togglePlayMedia();
+    else if (cmd === 'NEXT') telemetryService.nextMediaItem();
+    else telemetryService.prevMediaItem();
   };
 
   const activeStreamingApp = telemetryService.streamingApp;
@@ -130,11 +232,11 @@ export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
     mapQuery === 'India' ? 5 : 14
   }&output=embed`;
 
-  // ==================== STANDBY SCREEN (Waiting for USB Phone Plug-In) ====================
+  // ==================== USER-INITIATED WIRELESS / USB CONNECTION PICKER ====================
   if (!isConnected) {
     return (
-      <div className="w-full h-full bg-[#060a12] text-white flex flex-col justify-between p-4 select-none font-sans">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+      <div className="w-full h-full bg-[#060a12] text-white flex flex-col justify-between p-4 select-none font-sans overflow-hidden">
+        <div className="flex items-center justify-between pb-3 border-b border-slate-800 shrink-0">
           <button
             onClick={onBack}
             className="flex items-center gap-1.5 bg-[#0e1424] px-3.5 py-2 rounded-xl border border-slate-700 hover:border-emerald-500 text-xs font-gauge font-bold"
@@ -143,73 +245,138 @@ export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
             <span>HOME</span>
           </button>
           <div className="flex items-center gap-2 text-xs font-gauge font-bold tracking-wider">
-            <Usb className="w-4 h-4 text-emerald-400" />
-            <span>ANDROID AUTO · USB READY</span>
+            <Bluetooth className="w-4 h-4 text-sky-400" />
+            <span>WIRELESS ANDROID AUTO · BLUETOOTH &amp; WI-FI</span>
           </div>
-          <span className="text-[11px] font-mono-telemetry text-slate-400">DISPLAY 0 ONLY</span>
+          <button
+            onClick={refreshDevices}
+            className="flex items-center gap-1.5 bg-[#0e1424] px-3 py-1.5 rounded-xl border border-slate-700 hover:border-sky-400 text-[11px] font-gauge font-bold"
+          >
+            <RefreshCw className="w-3.5 h-3.5 text-sky-400" />
+            <span>SCAN</span>
+          </button>
         </div>
 
-        <div className="flex-1 flex flex-col items-center justify-center text-center px-4">
-          <div className="w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/40 flex items-center justify-center mb-4">
-            <Usb className="w-8 h-8 text-emerald-400" />
-          </div>
-          <h2 className="font-gauge text-lg font-bold tracking-wide mb-1">
-            CONNECT PHONE VIA USB FOR ANDROID AUTO
-          </h2>
-          <p className="text-xs text-slate-400 max-w-lg mb-5">
-            Plug your smartphone into a Raspberry Pi USB port (USB mode: File Transfer / Android Auto).
-            {hasExternalAaReceiver
-              ? ` ${externalAaName} is installed and will mirror live Google Maps & Phone calls on Display 0 only.`
-              : ' Run provision-rpi-emteria.bat to auto-install Open Headunit (andreknieriem/open-headunit) for live USB & wireless Android Auto.'}
-          </p>
+        <div className="flex-1 grid grid-cols-12 gap-3 my-3 min-h-0 overflow-hidden">
+          {/* Paired Bluetooth Phones */}
+          <div className="col-span-7 rounded-2xl bg-[#0b111e] border border-slate-800 p-3.5 flex flex-col min-h-0">
+            <div className="flex items-center justify-between mb-2">
+              <span className="font-gauge text-xs font-bold tracking-wider text-sky-400 uppercase">
+                PAIRED BLUETOOTH PHONES
+              </span>
+              <span className="text-[10px] font-mono-telemetry text-slate-400">
+                WPP RFCOMM + HFP + AVRCP
+              </span>
+            </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <button
-              onClick={() => {
-                try {
-                  window.IshminNativeBridge?.scanUsbNow?.();
-                } catch {
-                  // ignore
-                }
-                if (hasExternalAaReceiver) {
-                  try {
-                    window.IshminNativeBridge?.launchExternalAndroidAuto?.();
-                    return;
-                  } catch {
-                    // fallback below
-                  }
-                }
-                if (onConnectUsbAndroidAuto) onConnectUsbAndroidAuto();
-                else onStartAndroidAuto();
-              }}
-              className="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-gauge font-bold text-xs flex items-center gap-2 shadow-lg transition-all"
-            >
-              <Usb className="w-4 h-4" />
-              <span>{hasExternalAaReceiver ? `LAUNCH ${externalAaName.toUpperCase()}` : 'SCAN USB PHONE'}</span>
-            </button>
-            <button
-              onClick={() => {
-                try {
-                  if (window.IshminNativeBridge?.startOpenHeadunitWireless?.()) {
-                    onStartCarPlay();
-                    return;
-                  }
-                } catch {
-                  // ignore
-                }
-                onStartCarPlay();
-              }}
-              className="px-5 py-3 rounded-xl bg-[#0e1526] hover:bg-slate-800 border border-slate-700 text-slate-200 font-gauge font-bold text-xs flex items-center gap-2 transition-all"
-            >
-              <Smartphone className="w-4 h-4 text-sky-400" />
-              <span>WIRELESS AA / CARPLAY</span>
-            </button>
+            {pairedPhones.length > 0 ? (
+              <div className="flex-1 overflow-y-auto space-y-2 pr-1">
+                {pairedPhones.map((phone) => (
+                  <button
+                    key={phone.mac}
+                    onClick={() => handleConnectWirelessPhone(phone)}
+                    className="w-full p-3 rounded-xl bg-[#070b14] border border-slate-700 hover:border-emerald-400 flex items-center justify-between text-left transition-all"
+                  >
+                    <div className="min-w-0 pr-2">
+                      <div className="font-gauge text-sm font-bold text-white truncate">
+                        {phone.name}
+                      </div>
+                      <div className="text-[10px] font-mono-telemetry text-slate-400">
+                        {phone.mac} · {phone.connected ? 'BT Linked' : 'Paired'}
+                      </div>
+                    </div>
+                    <span className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-gauge font-bold shrink-0">
+                      CONNECT
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="flex-1 flex flex-col items-center justify-center text-center px-4 gap-2">
+                <Bluetooth className="w-8 h-8 text-sky-400 opacity-80" />
+                <div className="font-gauge text-xs font-bold">
+                  {hasNativeBridge ? 'NO PAIRED PHONES FOUND' : 'WEB PREVIEW MODE'}
+                </div>
+                <p className="text-[11px] text-slate-400 max-w-sm">
+                  {hasNativeBridge
+                    ? 'Pair your smartphone once in emteria.OS Settings → Bluetooth, then tap SCAN to connect Wireless Android Auto.'
+                    : 'On Raspberry Pi emteria.OS, paired Bluetooth phones appear here for native WPP + HFP + AVRCP connection.'}
+                </p>
+                {!hasNativeBridge && (
+                  <div className="flex items-center gap-2 mt-2">
+                    <button
+                      onClick={onStartAndroidAuto}
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-gauge text-xs font-bold"
+                    >
+                      TEST WIRELESS AA
+                    </button>
+                    <button
+                      onClick={onStartCarPlay}
+                      className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-gauge text-xs font-bold"
+                    >
+                      TEST CARPLAY
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Wi-Fi Handoff Config & Optional USB Link */}
+          <div className="col-span-5 flex flex-col gap-3 min-h-0">
+            <div className="rounded-2xl bg-[#0b111e] border border-slate-800 p-3.5 flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <span className="font-gauge text-xs font-bold tracking-wider text-emerald-400 uppercase flex items-center gap-1.5">
+                  <Wifi className="w-3.5 h-3.5" />
+                  WI-FI HANDOFF (PORT 5288)
+                </span>
+                {piIp && (
+                  <span className="text-[10px] font-mono-telemetry text-slate-400">{piIp}</span>
+                )}
+              </div>
+              <input
+                type="text"
+                value={wifiSsid}
+                onChange={(e) => setWifiSsid(e.target.value)}
+                placeholder="Wi-Fi SSID (auto-detected or hotspot)"
+                className="w-full px-2.5 py-1.5 rounded-lg bg-[#070b14] border border-slate-700 text-xs text-white focus:outline-none focus:border-sky-400"
+              />
+              <input
+                type="password"
+                value={wifiPass}
+                onChange={(e) => setWifiPass(e.target.value)}
+                placeholder="Wi-Fi Password (optional for WPP handoff)"
+                className="w-full px-2.5 py-1.5 rounded-lg bg-[#070b14] border border-slate-700 text-xs text-white focus:outline-none focus:border-sky-400"
+              />
+            </div>
+
+            <div className="flex-1 rounded-2xl bg-[#0b111e] border border-slate-800 p-3.5 flex flex-col justify-between">
+              <div className="flex items-center gap-1.5 font-gauge text-xs font-bold tracking-wider text-amber-400 uppercase">
+                <Usb className="w-3.5 h-3.5" />
+                <span>USB CABLE OPTION</span>
+              </div>
+              <p className="text-[11px] text-slate-400 my-1">
+                {usbPhoneName
+                  ? `Detected on USB: ${usbPhoneName}. Tap below to link.`
+                  : 'Or plug phone into Raspberry Pi USB port and tap Connect USB.'}
+              </p>
+              <button
+                onClick={handleConnectUsbPhone}
+                disabled={hasNativeBridge && !usbPhoneName}
+                className="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-gauge text-xs font-bold flex items-center justify-center gap-2"
+              >
+                <Usb className="w-4 h-4" />
+                <span>{usbPhoneName ? `CONNECT ${usbPhoneName.toUpperCase()}` : 'CONNECT USB PHONE'}</span>
+              </button>
+            </div>
           </div>
         </div>
 
-        <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-[11px] font-mono-telemetry text-slate-500">
-          <span>RPi 4B USB Host · AOA v2 · Cluster Isolated</span>
-          <span>v0.3</span>
+        <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-[11px] font-mono-telemetry text-slate-400 shrink-0">
+          <span className="truncate">
+            {sessionStatus || 'Idle — connects ONLY when you select a phone above (Display 0 only · Cluster isolated)'}
+          </span>
+          <span className="shrink-0 ml-2">v0.3</span>
         </div>
       </div>
     );
@@ -226,7 +393,9 @@ export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
           ) : (
             <Wifi className="w-4 h-4" />
           )}
-          <span className="text-[9px] font-mono-telemetry font-bold">LIVE</span>
+          <span className="text-[9px] font-mono-telemetry font-bold">
+            {projection.connectionMode === 'USB_WIRED' ? 'USB' : 'BT/WI-FI'}
+          </span>
         </div>
 
         <div className="flex flex-col items-center gap-2.5">
@@ -244,7 +413,7 @@ export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
 
           <button
             onClick={() => setActiveApp('phone')}
-            title="Phone Dialer"
+            title="Phone Calls"
             className={`w-11 h-11 rounded-2xl flex items-center justify-center transition-all ${
               activeApp === 'phone'
                 ? 'bg-sky-600 text-white shadow-md'
@@ -301,32 +470,43 @@ export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
             </span>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {hasExternalAaReceiver && (
-              <button
-                onClick={() => window.IshminNativeBridge?.launchExternalAndroidAuto?.()}
-                className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-gauge font-bold flex items-center gap-1"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                <span>LIVE PHONE SCREEN</span>
-              </button>
-            )}
-            <button
-              onClick={() => {
-                try {
-                  window.IshminNativeBridge?.disconnectOpenHeadunit?.();
-                } catch {
-                  // ignore
-                }
-                onDisconnectProjection();
-              }}
-              className="px-2.5 py-1 rounded-lg bg-rose-950/70 border border-rose-500/40 text-rose-300 hover:bg-rose-900/70 text-[11px] font-gauge font-bold flex items-center gap-1"
-            >
-              <Unplug className="w-3.5 h-3.5" />
-              <span>DISCONNECT</span>
-            </button>
-          </div>
+          <button
+            onClick={onDisconnectProjection}
+            className="px-2.5 py-1 rounded-lg bg-rose-950/70 border border-rose-500/40 text-rose-300 hover:bg-rose-900/70 text-[11px] font-gauge font-bold flex items-center gap-1 shrink-0"
+          >
+            <Unplug className="w-3.5 h-3.5" />
+            <span>DISCONNECT</span>
+          </button>
         </div>
+
+        {/* Live Incoming / Active HFP Call Strip */}
+        {callState.callState !== 'IDLE' && (
+          <div className="px-3 py-2 rounded-xl bg-emerald-950/80 border border-emerald-500 flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <PhoneCall className="w-4 h-4 text-emerald-400 animate-pulse shrink-0" />
+              <span className="font-gauge text-xs font-bold truncate">
+                {callState.callState}: {callState.phoneNumber || connectedPhoneName}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {callState.callState === 'RINGING' && (
+                <button
+                  onClick={() => window.IshminNativeBridge?.answerPhoneCall?.()}
+                  className="px-3 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-gauge font-bold"
+                >
+                  ANSWER
+                </button>
+              )}
+              <button
+                onClick={() => window.IshminNativeBridge?.hangUpPhoneCall?.()}
+                className="px-3 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-gauge font-bold flex items-center gap-1"
+              >
+                <PhoneOff className="w-3.5 h-3.5" />
+                <span>{callState.callState === 'RINGING' ? 'DECLINE' : 'HANG UP'}</span>
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* 1. LIVE GOOGLE MAPS */}
         {activeApp === 'maps' && (
@@ -368,27 +548,21 @@ export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
                   <Navigation className="w-8 h-8 text-emerald-400" />
                   <div className="font-gauge text-sm font-bold">GOOGLE MAPS OFFLINE</div>
                   <div className="text-xs text-slate-400 max-w-md">
-                    Run provision-rpi-emteria.bat to install Open Headunit on the Raspberry Pi for live USB phone Google Maps mirroring, or connect Pi Wi-Fi.
+                    Connect Raspberry Pi to Wi-Fi or your smartphone hotspot to display live Google Maps navigation.
                   </div>
                 </div>
               )}
             </div>
-
-            {!hasExternalAaReceiver && (
-              <div className="text-[11px] font-mono-telemetry text-amber-400 px-1">
-                Tip: Install OpenHeadunit-4.2.1.apk (github.com/andreknieriem/open-headunit) on emteria.OS to stream live Google Maps &amp; calls directly from {connectedPhoneName}.
-              </div>
-            )}
           </div>
         )}
 
-        {/* 2. REAL PHONE DIALER (Zero dummy contacts) */}
+        {/* 2. REAL BLUETOOTH HFP PHONE DIALER (Zero dummy contacts) */}
         {activeApp === 'phone' && (
           <div className="flex-1 flex items-center justify-center min-h-0">
             <div className="w-full max-w-md rounded-2xl bg-[#0c1220] border border-slate-800 p-4 flex flex-col gap-3">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-gauge font-bold text-white truncate">{connectedPhoneName}</span>
-                <span className="font-mono-telemetry text-emerald-400 font-bold">Connected</span>
+                <span className="font-mono-telemetry text-emerald-400 font-bold">HFP Connected</span>
               </div>
 
               <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-black border border-slate-800 font-mono-telemetry text-lg font-bold">
@@ -439,7 +613,7 @@ export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
           </div>
         )}
 
-        {/* 3. MEDIA AUDIO CONTROLS */}
+        {/* 3. REAL BLUETOOTH AVRCP MEDIA AUDIO CONTROLS */}
         {activeApp === 'media' && (
           <div className="flex-1 rounded-2xl bg-[#0c1220] border border-slate-800 p-4 flex flex-col justify-between">
             <div className="grid grid-cols-4 gap-2">
@@ -447,7 +621,7 @@ export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
                 <button
                   key={app}
                   onClick={() => telemetryService.setStreamingApp(app)}
-                  className={`py-2 px-3 rounded-xl border text-xs font-gauge font-bold transition-all ${
+                  className={`py-2 px-2 rounded-xl border text-[11px] font-gauge font-bold transition-all truncate ${
                     activeStreamingApp === app
                       ? 'bg-emerald-600 border-emerald-400 text-white'
                       : 'bg-[#070b14] border-slate-800 text-slate-300 hover:border-slate-700'
@@ -459,21 +633,21 @@ export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
             </div>
 
             <div className="flex items-center justify-between my-auto px-2">
-              <div>
-                <div className="text-lg font-bold">{connectedPhoneName}</div>
-                <div className="text-xs text-slate-400 mt-0.5">
-                  {activeStreamingApp} · Audio Source
+              <div className="min-w-0 pr-3">
+                <div className="text-lg font-bold truncate">{activeStreamingApp}</div>
+                <div className="text-xs text-slate-400 mt-0.5 truncate">
+                  {connectedPhoneName} · Mobile Audio (Bluetooth AVRCP)
                 </div>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 shrink-0">
                 <button
-                  onClick={() => telemetryService.prevMediaItem()}
+                  onClick={() => handleMediaCommand('PREV')}
                   className="p-3 rounded-xl bg-[#070b14] border border-slate-800 hover:bg-slate-800"
                 >
                   <SkipBack className="w-5 h-5" />
                 </button>
                 <button
-                  onClick={() => telemetryService.togglePlayMedia()}
+                  onClick={() => handleMediaCommand('PLAY_PAUSE')}
                   className="w-14 h-14 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center shadow-lg"
                 >
                   {telemetryService.isPlayingMedia ? (
@@ -483,7 +657,7 @@ export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
                   )}
                 </button>
                 <button
-                  onClick={() => telemetryService.nextMediaItem()}
+                  onClick={() => handleMediaCommand('NEXT')}
                   className="p-3 rounded-xl bg-[#070b14] border border-slate-800 hover:bg-slate-800"
                 >
                   <SkipForward className="w-5 h-5" />
@@ -492,7 +666,7 @@ export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
             </div>
 
             <div className="text-[11px] font-mono-telemetry text-slate-400">
-              Connected: {connectedPhoneName} · Primary Display 0 Only
+              {sessionStatus || `Connected: ${connectedPhoneName} · Primary Display 0 Only`}
             </div>
           </div>
         )}

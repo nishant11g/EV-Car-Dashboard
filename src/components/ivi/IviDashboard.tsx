@@ -3,12 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  * Ishmin Motors EV Cockpit - 7-inch IVI Home & Progressive Expansion Interface
  * Layout matches user 7" IVI sketch:
- *  - 25% Left: Navigation | FM (or Spotify/YMusic/Amazon/Gaana when AA/CarPlay connected) | Phone (blank until AA/CarPlay connected)
+ *  - 25% Left: Navigation | FM (or YouTube Music/Amazon Music/JioSaavn/Spotify when AA/CarPlay connected) | Phone (blank until AA/CarPlay connected)
  *  - 50% Center: Top Always-Visible System Volume (+, level, -, Mute) | Center Stage (Numbers by default, 60% detail on side tap, Dotted-Square expands to 100% Full Screen) | Bottom Bar Navigation (Home, CarPlay/AA, Telemetry ONLY)
  *  - 25% Right: Battery (A% | B% + DTE/Range) | AA/CarPlay | Temp | Motor & Battery A/B Temp | Settings
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   BmsData,
   MotorTelemetry,
@@ -17,8 +17,11 @@ import {
   DriveMode,
   ProjectionStatus,
   StreamingMusicApp,
+  CockpitClusterTheme,
+  ClusterNavLayout,
+  COCKPIT_CLUSTER_THEMES,
 } from '../../types/telemetry';
-import { INDIAN_FM_STATIONS, STREAMING_TRACKS } from '../../services/telemetrySimulator';
+import { INDIAN_FM_STATIONS } from '../../services/telemetrySimulator';
 import { useTheme } from '../../context/ThemeContext';
 import {
   Navigation,
@@ -31,6 +34,7 @@ import {
   SkipForward,
   Phone,
   PhoneCall,
+  PhoneOff,
   Volume2,
   VolumeX,
   Plus,
@@ -48,8 +52,25 @@ import {
   Sun,
   Moon,
   Search,
-  ExternalLink,
+  Bluetooth,
+  Wifi,
+  Usb,
+  RefreshCw,
+  PanelTop,
 } from 'lucide-react';
+
+interface PairedBtPhone {
+  name: string;
+  mac: string;
+  isPhone: boolean;
+  connected: boolean;
+}
+
+interface PhoneCallState {
+  callState: 'IDLE' | 'RINGING' | 'DIALING' | 'ACTIVE';
+  phoneNumber: string;
+  phoneName: string;
+}
 
 export type CenterFocusItem =
   | 'home'
@@ -68,6 +89,8 @@ interface IviDashboardProps {
   gear: Gear;
   driveMode: DriveMode;
   projection: ProjectionStatus;
+  cockpitClusterTheme: CockpitClusterTheme;
+  clusterNavLayout: ClusterNavLayout;
   clusterMapsEnabled: boolean;
   systemVolume: number;
   isSystemMuted: boolean;
@@ -75,7 +98,9 @@ interface IviDashboardProps {
   streamingApp: StreamingMusicApp;
   trackIndex: number;
   isPlayingMedia: boolean;
+  onSetCockpitClusterTheme: (theme: CockpitClusterTheme) => void;
   onToggleClusterMaps: () => void;
+  onToggleClusterNavFull: () => void;
   onStepVolume: (delta: number) => void;
   onToggleMute: () => void;
   onTogglePlayMedia: () => void;
@@ -98,7 +123,7 @@ interface IviDashboardProps {
   onToggleDriveMode: () => void;
 }
 
-const STREAMING_APPS: StreamingMusicApp[] = ['Spotify', 'YT Music', 'Amazon Music', 'Gaana'];
+const STREAMING_APPS: StreamingMusicApp[] = ['YouTube Music', 'Amazon Music', 'JioSaavn', 'Spotify'];
 
 export const IviDashboard: React.FC<IviDashboardProps> = ({
   bms,
@@ -107,6 +132,8 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
   gear,
   driveMode,
   projection,
+  cockpitClusterTheme,
+  clusterNavLayout,
   clusterMapsEnabled,
   systemVolume,
   isSystemMuted,
@@ -114,7 +141,9 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
   streamingApp,
   trackIndex,
   isPlayingMedia,
+  onSetCockpitClusterTheme,
   onToggleClusterMaps,
+  onToggleClusterNavFull,
   onStepVolume,
   onToggleMute,
   onTogglePlayMedia,
@@ -137,35 +166,34 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
   // 100% Full-Screen Modal inside IVI for Battery / FM / Phone / Temp (Navigation, Telemetry, Projection, Settings also have full screens)
   const [fullScreenItem, setFullScreenItem] = useState<'none' | 'battery' | 'fm' | 'phone' | 'temp'>('none');
 
-  // Real connected smartphone status (from USB-AOA / Bluetooth via MainActivity.java)
+  // Real connected smartphone status (ONLY activated when user clicks AA / CARPLAY card box)
   const isPhoneConnected =
     projection.activeType !== 'NONE' && projection.projectionState === 'ACTIVE_STREAMING';
   const isAndroidAuto = isPhoneConnected && projection.activeType === 'ANDROID_AUTO';
   const isCarPlay = isPhoneConnected && projection.activeType === 'CARPLAY';
   const connectedPhoneName =
-    projection.deviceModel && projection.deviceModel !== 'Disconnected'
+    projection.deviceModel && projection.deviceModel !== 'Not Connected'
       ? projection.deviceModel
       : isCarPlay
       ? 'Apple iPhone'
       : 'Android Phone';
 
-  const hasExternalAaReceiver = (() => {
-    try {
-      return Boolean(window.IshminNativeBridge?.hasExternalAaReceiver?.());
-    } catch {
-      return false;
-    }
-  })();
+  const hasNativeBridge = typeof window !== 'undefined' && Boolean(window.IshminNativeBridge);
 
-  const externalAaName = (() => {
-    try {
-      return window.IshminNativeBridge?.getExternalAaReceiverName?.() || 'Open Headunit';
-    } catch {
-      return 'Open Headunit';
-    }
-  })();
+  // Native Wireless Bluetooth WPP + HFP + USB Phone inventory (strictly user-initiated)
+  const [pairedPhones, setPairedPhones] = useState<PairedBtPhone[]>([]);
+  const [availableUsbPhone, setAvailableUsbPhone] = useState<string>('');
+  const [wifiSsid, setWifiSsid] = useState<string>('');
+  const [wifiPass, setWifiPass] = useState<string>('');
+  const [showWifiConfig, setShowWifiConfig] = useState<boolean>(false);
+  const [aaSessionDetail, setAaSessionDetail] = useState<string>('');
 
-  // Real interactive Dialpad state (zero dummy contacts)
+  // Live Bluetooth HFP Call state + interactive Dialpad (zero dummy contacts)
+  const [callState, setCallState] = useState<PhoneCallState>({
+    callState: 'IDLE',
+    phoneNumber: '',
+    phoneName: '',
+  });
   const [dialNumber, setDialNumber] = useState<string>('');
   const [dialStatusMsg, setDialStatusMsg] = useState<string>('');
 
@@ -176,16 +204,76 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
 
+  const refreshPairedPhones = useCallback(() => {
+    try {
+      window.IshminNativeBridge?.scanUsbNow?.();
+      const rawPhones = window.IshminNativeBridge?.getPairedPhonesJson?.();
+      if (rawPhones) {
+        const parsed = JSON.parse(rawPhones);
+        if (Array.isArray(parsed)) {
+          setPairedPhones(parsed);
+        }
+      }
+      const usbName = window.IshminNativeBridge?.getAvailableUsbPhoneName?.() || '';
+      setAvailableUsbPhone(usbName);
+
+      const rawWifi = window.IshminNativeBridge?.getDeviceWifiInfoJson?.();
+      if (rawWifi) {
+        const info = JSON.parse(rawWifi);
+        if (info.ssid) {
+          setWifiSsid((prev) => prev || info.ssid);
+        }
+      }
+    } catch {
+      // ignore in browser preview
+    }
+  }, []);
+
   useEffect(() => {
+    refreshPairedPhones();
     const onOnline = () => setIsOnline(true);
     const onOffline = () => setIsOnline(false);
+    const onAvail = (e: Event) => {
+      const detail = (e as CustomEvent<{ usbAvailable: boolean; usbPhoneName: string }>).detail;
+      if (detail) setAvailableUsbPhone(detail.usbAvailable ? detail.usbPhoneName : '');
+    };
+    const onAaSession = (e: Event) => {
+      const detail = (
+        e as CustomEvent<{ connected: boolean; stage: string; detail: string }>
+      ).detail;
+      if (detail) {
+        setAaSessionDetail(detail.detail || detail.stage || '');
+      }
+    };
+    const onCall = (e: Event) => {
+      const detail = (e as CustomEvent<PhoneCallState>).detail;
+      if (detail) {
+        setCallState(detail);
+        if (detail.callState === 'RINGING') {
+          setCenterFocus('phone');
+        }
+      }
+    };
+
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
+    window.addEventListener('ishmin-available-devices', onAvail);
+    window.addEventListener('ishmin-aa-session', onAaSession);
+    window.addEventListener('ishmin-call-event', onCall);
     return () => {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
+      window.removeEventListener('ishmin-available-devices', onAvail);
+      window.removeEventListener('ishmin-aa-session', onAaSession);
+      window.removeEventListener('ishmin-call-event', onCall);
     };
-  }, []);
+  }, [refreshPairedPhones]);
+
+  useEffect(() => {
+    if (centerFocus === 'projection') {
+      refreshPairedPhones();
+    }
+  }, [centerFocus, refreshPairedPhones]);
 
   useEffect(() => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) return;
@@ -204,18 +292,32 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
   useEffect(() => {
     if (!isPhoneConnected) {
       setDialStatusMsg('');
+      setCallState({ callState: 'IDLE', phoneNumber: '', phoneName: '' });
     }
   }, [isPhoneConnected]);
 
-  const handleLaunchLiveAa = () => {
+  const handleConnectWirelessBtPhone = (phone: PairedBtPhone) => {
+    setAaSessionDetail(`Connecting Wireless AA (BT WPP + HFP) to ${phone.name}...`);
     try {
-      if (window.IshminNativeBridge?.launchExternalAndroidAuto?.()) {
+      if (window.IshminNativeBridge?.connectPhoneWireless?.(phone.mac, phone.name, wifiSsid, wifiPass)) {
         return;
       }
     } catch {
       // fallback below
     }
-    setDialStatusMsg('Install bundled OpenHeadunit-4.2.1.apk on RPi for live Android Auto');
+    onStartAndroidAuto();
+  };
+
+  const handleConnectUsbPhone = () => {
+    setAaSessionDetail(`Starting USB AOA with ${availableUsbPhone || 'USB Phone'}...`);
+    try {
+      if (window.IshminNativeBridge?.connectPhoneUsb?.()) {
+        return;
+      }
+    } catch {
+      // fallback below
+    }
+    onStartAndroidAuto();
   };
 
   const handlePlaceCall = () => {
@@ -230,7 +332,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
     } catch {
       // ignore
     }
-    setDialStatusMsg('Install OpenHeadunit-4.2.1.apk + USB mic/Bluetooth HFP on Pi for live calls');
+    setDialStatusMsg(`Pair ${connectedPhoneName} over Bluetooth HFP on Pi to place live calls`);
   };
 
   const googleMapsEmbedUrl = `https://maps.google.com/maps?q=${encodeURIComponent(mapQuery)}&z=${
@@ -238,8 +340,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
   }&output=embed`;
 
   const activeFm = INDIAN_FM_STATIONS[fmStationIndex] || INDIAN_FM_STATIONS[0];
-  const activeTracks = STREAMING_TRACKS[streamingApp];
-  const activeTrack = activeTracks[trackIndex % activeTracks.length];
+  void trackIndex;
 
   // Expand currently selected center item to 100% Full Screen
   const handleExpandToFullScreen = () => {
@@ -479,8 +580,10 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                       <Disc3 className={`w-8 h-8 ${isPlayingMedia ? 'animate-spin' : ''}`} style={{ animationDuration: '4s' }} />
                     </div>
                     <div>
-                      <div className="text-lg font-bold">{activeTrack.title}</div>
-                      <div className="text-xs text-slate-400">{activeTrack.artist} · {streamingApp}</div>
+                      <div className="text-lg font-bold">{streamingApp}</div>
+                      <div className="text-xs text-slate-400">
+                        {connectedPhoneName} · Bluetooth AVRCP Audio
+                      </div>
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
@@ -503,7 +606,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
           </div>
         )}
 
-        {/* 100% PHONE FULL SCREEN — Real Connected Phone + Touch Dialpad */}
+        {/* 100% PHONE FULL SCREEN — Real Connected Phone + HFP Call Controls + Touch Dialpad */}
         {fullScreenItem === 'phone' && (
           <div className="flex-1 flex items-center justify-center my-2">
             <div className={`w-full max-w-md rounded-2xl p-5 border flex flex-col gap-3 ${tileBase}`}>
@@ -513,9 +616,34 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                   <span className="font-gauge font-bold text-sm truncate">{connectedPhoneName}</span>
                 </div>
                 <span className="text-[11px] font-mono-telemetry text-emerald-600 dark:text-emerald-400 font-bold">
-                  Connected
+                  HFP Connected
                 </span>
               </div>
+
+              {callState.callState !== 'IDLE' && (
+                <div className="p-2.5 rounded-xl bg-emerald-600/15 border border-emerald-500 flex items-center justify-between gap-2">
+                  <span className="text-xs font-gauge font-bold truncate">
+                    {callState.callState}: {callState.phoneNumber || connectedPhoneName}
+                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {callState.callState === 'RINGING' && (
+                      <button
+                        onClick={() => window.IshminNativeBridge?.answerPhoneCall?.()}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-gauge font-bold"
+                      >
+                        ANSWER
+                      </button>
+                    )}
+                    <button
+                      onClick={() => window.IshminNativeBridge?.hangUpPhoneCall?.()}
+                      className="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-gauge font-bold flex items-center gap-1"
+                    >
+                      <PhoneOff className="w-3.5 h-3.5" />
+                      <span>{callState.callState === 'RINGING' ? 'DECLINE' : 'END'}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div
                 className={`flex items-center justify-between px-3 py-2 rounded-xl border font-mono-telemetry text-lg font-bold ${
@@ -555,25 +683,14 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                 ))}
               </div>
 
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={handlePlaceCall}
-                  disabled={!dialNumber.trim()}
-                  className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-gauge font-bold flex items-center justify-center gap-2"
-                >
-                  <Phone className="w-4 h-4" />
-                  <span>CALL</span>
-                </button>
-                {hasExternalAaReceiver && (
-                  <button
-                    onClick={handleLaunchLiveAa}
-                    className="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-gauge font-bold flex items-center gap-1.5"
-                  >
-                    <ExternalLink className="w-4 h-4" />
-                    <span>LIVE AA</span>
-                  </button>
-                )}
-              </div>
+              <button
+                onClick={handlePlaceCall}
+                disabled={!dialNumber.trim()}
+                className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-gauge font-bold flex items-center justify-center gap-2"
+              >
+                <Phone className="w-4 h-4" />
+                <span>CALL VIA {connectedPhoneName.toUpperCase()}</span>
+              </button>
 
               {dialStatusMsg && (
                 <div className="text-[11px] font-mono-telemetry text-center text-amber-600 dark:text-amber-400">
@@ -680,7 +797,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
 
           <div className="flex items-center justify-between text-[10px] font-mono-telemetry gap-1">
             <span className="font-semibold truncate">
-              {isPhoneConnected ? (hasExternalAaReceiver ? 'Mirror Ready' : 'Google Maps') : 'Tap to search'}
+              {isPhoneConnected ? 'Phone Navigation' : 'Tap to search'}
             </span>
             <span className="text-slate-400 shrink-0">
               {isOnline ? 'ONLINE' : 'OFFLINE'}
@@ -688,7 +805,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
           </div>
         </div>
 
-        {/* 2. FM (or Spotify/YMusic/Amazon/Gaana when AA/CarPlay connected) — NO HIDE BUTTON */}
+        {/* 2. FM (or YouTube Music / Amazon Music / JioSaavn / Spotify ONLY when AA/CarPlay connected) */}
         <div
           onClick={() => setCenterFocus('fm')}
           className={`flex-1 rounded-2xl p-2.5 border flex flex-col justify-between cursor-pointer transition-all min-h-0 ${
@@ -696,17 +813,17 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
           }`}
         >
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 min-w-0">
               {isPhoneConnected ? (
-                <Music className="w-3.5 h-3.5 text-emerald-500" />
+                <Music className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
               ) : (
-                <Radio className="w-3.5 h-3.5 text-sky-500" />
+                <Radio className="w-3.5 h-3.5 text-sky-500 shrink-0" />
               )}
-              <span className="text-[11px] font-gauge font-bold tracking-wider uppercase">
+              <span className="text-[11px] font-gauge font-bold tracking-wider uppercase truncate">
                 {isPhoneConnected ? streamingApp : 'FM'}
               </span>
             </div>
-            <span className="text-[10px] font-mono-telemetry text-slate-400">
+            <span className="text-[10px] font-mono-telemetry text-slate-400 shrink-0">
               {isPlayingMedia ? 'PLAY' : 'PAUSE'}
             </span>
           </div>
@@ -714,8 +831,10 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
           <div className="my-auto">
             {isPhoneConnected ? (
               <>
-                <div className="text-xs font-bold truncate">{activeTrack.title}</div>
-                <div className="text-[10px] text-slate-400 truncate">{activeTrack.artist}</div>
+                <div className="text-xs font-bold truncate">{connectedPhoneName}</div>
+                <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono-telemetry truncate">
+                  {streamingApp} · Mobile Audio
+                </div>
               </>
             ) : (
               <>
@@ -880,7 +999,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
           </div>
         </div>
 
-        {/* REAL CONNECTED SMARTPHONE BANNER — Appears on Primary IVI Display 0 ONLY when Phone is connected */}
+        {/* REAL CONNECTED SMARTPHONE BANNER — Appears on Primary IVI Display 0 ONLY when connected via AA / CARPLAY */}
         {isPhoneConnected && (
           <div
             onClick={() => setCenterFocus('phone')}
@@ -898,21 +1017,9 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                 · Connected
               </span>
             </div>
-            {hasExternalAaReceiver ? (
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleLaunchLiveAa();
-                }}
-                className="px-2 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-gauge font-bold shrink-0"
-              >
-                LIVE MIRROR
-              </button>
-            ) : (
-              <span className="text-[10px] font-mono-telemetry text-slate-500 dark:text-slate-300 shrink-0">
-                {isAndroidAuto ? 'USB-AOA' : 'CARPLAY'}
-              </span>
-            )}
+            <span className="text-[10px] font-mono-telemetry text-slate-500 dark:text-slate-300 shrink-0">
+              {projection.connectionMode === 'USB_WIRED' ? 'USB-AOA' : isCarPlay ? 'CARPLAY' : 'WIRELESS AA'}
+            </span>
           </div>
         )}
 
@@ -998,7 +1105,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
             </div>
           )}
 
-          {/* 2. NAVIGATION (60% Detail in Center — Live Google Maps Embed + Live AA Mirror on Display 0) */}
+          {/* 2. NAVIGATION (60% Detail in Center — Live Google Maps on Display 0) */}
           {centerFocus === 'navigation' && (
             <div className="flex-1 flex flex-col justify-between min-h-0">
               <div className="flex items-center justify-between gap-2 pr-8">
@@ -1010,15 +1117,6 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                       : 'GOOGLE MAPS NAVIGATION'}
                   </span>
                 </div>
-                {isPhoneConnected && hasExternalAaReceiver && (
-                  <button
-                    onClick={handleLaunchLiveAa}
-                    className="px-2 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-gauge font-bold shrink-0 flex items-center gap-1"
-                  >
-                    <ExternalLink className="w-3 h-3" />
-                    <span>MIRROR PHONE</span>
-                  </button>
-                )}
               </div>
 
               {/* Real Search Input for Google Maps */}
@@ -1063,42 +1161,64 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                 ) : (
                   <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center gap-2">
                     <Navigation className="w-7 h-7 text-sky-500" />
-                    <div className="text-xs font-gauge font-bold">CONNECT WI-FI OR OPEN HEADUNIT</div>
+                    <div className="text-xs font-gauge font-bold">CONNECT WI-FI FOR LIVE GOOGLE MAPS</div>
                     <div className="text-[11px] text-slate-400">
-                      Connect Raspberry Pi to internet for live Google Maps, or use Open Headunit for live USB Android Auto mirroring.
+                      Connect Raspberry Pi Wi-Fi or your smartphone hotspot to load interactive Google Maps navigation.
                     </div>
                   </div>
                 )}
 
-                {/* 2 Small Round Buttons inside Center Navigation (1: Enable Cluster Maps below Range, 2: Maximize Full Screen) */}
+                {/* Cluster Nav Controls (1: Split Overview on Cluster, 2: Full Extended on Cluster, 3: Maximize IVI) */}
                 <div
-                  className="absolute bottom-2 right-2 flex items-center gap-2 z-10"
+                  className="absolute bottom-2 right-2 flex items-center gap-1.5 z-10"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <button
                     onClick={onToggleClusterMaps}
                     title={
-                      clusterMapsEnabled
-                        ? 'Disable Maps on Cluster below Range'
-                        : 'Show Maps on Cluster below Range'
+                      clusterNavLayout === 'Nav split'
+                        ? 'Turn OFF Split Navigation on Cluster'
+                        : 'Project Split Navigation onto Cluster'
                     }
-                    className={`w-8 h-8 rounded-full flex items-center justify-center border shadow-md transition-all ${
-                      clusterMapsEnabled
+                    className={`h-8 px-2.5 rounded-full flex items-center justify-center gap-1 border shadow-md text-[10px] font-gauge font-bold transition-all whitespace-nowrap ${
+                      clusterNavLayout === 'Nav split'
                         ? isLight
-                          ? 'bg-emerald-600 border-black text-white'
-                          : 'bg-emerald-600 border-white text-white'
+                          ? 'bg-[#a6e62e] border-black text-slate-950'
+                          : 'bg-[#b8f23c] border-white text-slate-950'
                         : isLight
                         ? 'bg-[#f5f4ef] border-black text-slate-800 hover:bg-[#e5e4dd]'
                         : 'bg-[#0d1424] border-white text-cyan-300 hover:bg-slate-800'
                     }`}
                   >
-                    <MapPin className="w-4 h-4" />
+                    <MapPin className="w-3.5 h-3.5 shrink-0" />
+                    <span>Split</span>
+                  </button>
+
+                  <button
+                    onClick={onToggleClusterNavFull}
+                    title={
+                      clusterNavLayout === 'Nav full'
+                        ? 'Turn OFF Full Extended Navigation on Cluster'
+                        : 'Expand Navigation to Full Extended View on Cluster'
+                    }
+                    className={`h-8 px-2.5 rounded-full flex items-center justify-center gap-1 border shadow-md text-[10px] font-gauge font-bold transition-all whitespace-nowrap ${
+                      clusterNavLayout === 'Nav full'
+                        ? isLight
+                          ? 'bg-[#a6e62e] border-black text-slate-950'
+                          : 'bg-[#b8f23c] border-white text-slate-950'
+                        : isLight
+                        ? 'bg-[#f5f4ef] border-black text-slate-800 hover:bg-[#e5e4dd]'
+                        : 'bg-[#0d1424] border-white text-cyan-300 hover:bg-slate-800'
+                    }`}
+                  >
+                    <PanelTop className="w-3.5 h-3.5 shrink-0" />
+                    <span>Full</span>
                   </button>
 
                   <button
                     onClick={() => onNavigateTo('navigation')}
                     title="Maximize Navigation to Full Screen"
-                    className={`w-8 h-8 rounded-full flex items-center justify-center border shadow-md transition-all ${
+                    className={`w-8 h-8 rounded-full flex items-center justify-center border shadow-md transition-all shrink-0 ${
                       isLight
                         ? 'bg-[#f5f4ef] border-black text-slate-800 hover:bg-[#e5e4dd]'
                         : 'bg-[#0d1424] border-white text-cyan-300 hover:bg-slate-800'
@@ -1112,10 +1232,8 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
               <div className="flex items-center justify-between text-[10px] font-mono-telemetry gap-2">
                 <span className="truncate font-semibold">
                   {isPhoneConnected
-                    ? hasExternalAaReceiver
-                      ? `${externalAaName} ready on Display 0`
-                      : 'Install bundled OpenHeadunit-4.2.1.apk for live USB phone Maps mirror'
-                    : `Cluster Map: ${clusterMapsEnabled ? 'ON' : 'OFF'}`}
+                    ? `Phone Navigation Active (${connectedPhoneName}) · Cluster: ${clusterNavLayout}`
+                    : `Cluster Nav: ${clusterNavLayout}`}
                 </span>
                 <span className="text-slate-500 shrink-0">
                   {isOnline ? 'LIVE MAP' : 'OFFLINE'}
@@ -1219,8 +1337,10 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                     ))}
                   </div>
                   <div>
-                    <div className="text-sm font-bold">{activeTrack.title}</div>
-                    <div className="text-xs text-slate-400">{activeTrack.artist}</div>
+                    <div className="text-sm font-bold">{streamingApp}</div>
+                    <div className="text-xs text-slate-400">
+                      {connectedPhoneName} · Bluetooth AVRCP Controls
+                    </div>
                   </div>
                 </div>
               )}
@@ -1242,7 +1362,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
             </div>
           )}
 
-          {/* 5. PHONE (60% Detail — Real Connected Phone Name + Real Touch Dialpad, zero dummy contacts) */}
+          {/* 5. PHONE (60% Detail — Real Connected Phone + Live Bluetooth HFP Call Controls + Touch Dialpad) */}
           {centerFocus === 'phone' && (
             <div className="flex-1 flex flex-col justify-between min-h-0 pr-6">
               <div className="flex items-center justify-between gap-2">
@@ -1253,10 +1373,35 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
 
               {!isPhoneConnected ? (
                 <div className="flex-1 flex items-center justify-center text-xs text-slate-500 text-center">
-                  Connect smartphone via USB to enable Phone Dialer
+                  Tap the AA / CARPLAY card to connect your phone for Bluetooth HFP calls
                 </div>
               ) : (
                 <div className="flex-1 flex flex-col justify-between gap-1.5 my-1 min-h-0">
+                  {callState.callState !== 'IDLE' && (
+                    <div className="px-2.5 py-1.5 rounded-xl bg-emerald-600/15 border border-emerald-500 flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-gauge font-bold truncate">
+                        {callState.callState}: {callState.phoneNumber || connectedPhoneName}
+                      </span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {callState.callState === 'RINGING' && (
+                          <button
+                            onClick={() => window.IshminNativeBridge?.answerPhoneCall?.()}
+                            className="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px] font-gauge font-bold"
+                          >
+                            ANSWER
+                          </button>
+                        )}
+                        <button
+                          onClick={() => window.IshminNativeBridge?.hangUpPhoneCall?.()}
+                          className="px-2 py-0.5 rounded-lg bg-rose-600 text-white text-[10px] font-gauge font-bold flex items-center gap-0.5"
+                        >
+                          <PhoneOff className="w-3 h-3" />
+                          <span>{callState.callState === 'RINGING' ? 'DECLINE' : 'END'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   <div
                     className={`flex items-center justify-between px-2.5 py-1 rounded-xl border font-mono-telemetry text-sm font-bold ${
                       isLight ? 'bg-[#eae9e3] border-black text-slate-900' : 'bg-[#070b14] border-white text-white'
@@ -1295,25 +1440,14 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                     ))}
                   </div>
 
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      onClick={handlePlaceCall}
-                      disabled={!dialNumber.trim()}
-                      className="flex-1 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-gauge font-bold flex items-center justify-center gap-1"
-                    >
-                      <Phone className="w-3.5 h-3.5" />
-                      <span>CALL</span>
-                    </button>
-                    {hasExternalAaReceiver && (
-                      <button
-                        onClick={handleLaunchLiveAa}
-                        className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-gauge font-bold flex items-center gap-1"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        <span>LIVE AA</span>
-                      </button>
-                    )}
-                  </div>
+                  <button
+                    onClick={handlePlaceCall}
+                    disabled={!dialNumber.trim()}
+                    className="w-full py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-gauge font-bold flex items-center justify-center gap-1"
+                  >
+                    <Phone className="w-3.5 h-3.5" />
+                    <span>CALL</span>
+                  </button>
 
                   {dialStatusMsg && (
                     <div className="text-[10px] font-mono-telemetry text-amber-600 dark:text-amber-400 truncate">
@@ -1325,84 +1459,151 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
             </div>
           )}
 
-          {/* 6. AA / CARPLAY (60% Quick Connect — Integrates directly into NAV, Media & Phone cards on Primary IVI) */}
+          {/* 6. AA / CARPLAY (60% Native Wireless Bluetooth WPP + Wi-Fi 5288 & USB Connection Manager — Strictly User-Initiated) */}
           {centerFocus === 'projection' && (
-            <div className="flex-1 flex flex-col justify-between pr-6">
-              <div className="flex items-center gap-2">
-                <Smartphone className="w-4 h-4 text-sky-500" />
-                <span className="font-gauge font-bold text-xs uppercase tracking-wider">
-                  ANDROID AUTO / CARPLAY
-                </span>
+            <div className="flex-1 flex flex-col justify-between gap-2 pr-6 min-h-0">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <Bluetooth className="w-4 h-4 text-sky-500 shrink-0" />
+                  <span className="font-gauge font-bold text-xs uppercase tracking-wider truncate">
+                    WIRELESS ANDROID AUTO · BLUETOOTH
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    onClick={() => setShowWifiConfig((v) => !v)}
+                    title="Wi-Fi Handoff Settings"
+                    className={`px-2 py-1 rounded-lg border text-[10px] font-gauge font-bold flex items-center gap-1 ${
+                      isLight ? 'bg-[#eae9e3] border-black' : 'bg-[#080d17] border-white'
+                    }`}
+                  >
+                    <Wifi className="w-3 h-3 text-emerald-500" />
+                    <span>WI-FI</span>
+                  </button>
+                  <button
+                    onClick={refreshPairedPhones}
+                    title="Refresh Paired Phones"
+                    className={`p-1 rounded-lg border ${
+                      isLight ? 'bg-[#eae9e3] border-black' : 'bg-[#080d17] border-white'
+                    }`}
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 text-sky-500" />
+                  </button>
+                </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5 my-auto">
-                <button
-                  onClick={() => {
-                    try {
-                      if (window.IshminNativeBridge?.startOpenHeadunitWireless?.()) {
-                        onStartCarPlay();
-                        return;
-                      }
-                    } catch {
-                      // ignore
-                    }
-                    onStartCarPlay();
-                  }}
-                  className={`p-3 rounded-xl border text-left transition-all ${
-                    isCarPlay
-                      ? 'border-sky-500 bg-sky-600/20'
-                      : 'border-sky-500/40 bg-sky-600/10 hover:bg-sky-600/20'
-                  }`}
-                >
-                  <div className="font-gauge font-bold text-sm">Apple CarPlay</div>
-                  <div className="text-[11px] font-mono-telemetry text-slate-400">
-                    {isCarPlay ? 'Active on Display 0' : 'Open Headunit Wireless'}
-                  </div>
-                </button>
+              {showWifiConfig && (
+                <div className="grid grid-cols-2 gap-1.5">
+                  <input
+                    type="text"
+                    value={wifiSsid}
+                    onChange={(e) => setWifiSsid(e.target.value)}
+                    placeholder="Wi-Fi SSID (for WPP)"
+                    className={`px-2 py-1 rounded-lg border text-[11px] focus:outline-none ${
+                      isLight ? 'bg-[#eae9e3] border-black text-slate-900' : 'bg-[#080d17] border-white text-white'
+                    }`}
+                  />
+                  <input
+                    type="password"
+                    value={wifiPass}
+                    onChange={(e) => setWifiPass(e.target.value)}
+                    placeholder="Wi-Fi Password"
+                    className={`px-2 py-1 rounded-lg border text-[11px] focus:outline-none ${
+                      isLight ? 'bg-[#eae9e3] border-black text-slate-900' : 'bg-[#080d17] border-white text-white'
+                    }`}
+                  />
+                </div>
+              )}
 
-                <button
-                  onClick={() => {
-                    try {
-                      window.IshminNativeBridge?.scanUsbNow?.();
-                      if (window.IshminNativeBridge?.launchExternalAndroidAuto?.()) {
-                        onStartAndroidAuto();
-                        return;
-                      }
-                    } catch {
-                      // ignore
-                    }
-                    onStartAndroidAuto();
-                  }}
-                  className={`p-3 rounded-xl border text-left transition-all ${
-                    isAndroidAuto
-                      ? 'border-emerald-500 bg-emerald-600/20'
-                      : 'border-emerald-500/40 bg-emerald-600/10 hover:bg-emerald-600/20'
-                  }`}
-                >
-                  <div className="font-gauge font-bold text-sm">Android Auto</div>
-                  <div className="text-[11px] font-mono-telemetry text-slate-400">
-                    {hasExternalAaReceiver ? `Launch ${externalAaName}` : isAndroidAuto ? 'Active on Display 0' : 'Tap to Link'}
+              {/* Paired Bluetooth Phones + Optional USB Phone */}
+              <div className="flex-1 overflow-y-auto space-y-1.5 min-h-0 pr-0.5">
+                {pairedPhones.map((phone) => (
+                  <button
+                    key={phone.mac}
+                    onClick={() => handleConnectWirelessBtPhone(phone)}
+                    className={`w-full px-2.5 py-2 rounded-xl border flex items-center justify-between text-left transition-all ${
+                      isPhoneConnected && connectedPhoneName === phone.name
+                        ? 'border-emerald-500 bg-emerald-600/15'
+                        : isLight
+                        ? 'bg-[#eae9e3] border-black hover:bg-[#dfded7]'
+                        : 'bg-[#080d17] border-white/60 hover:border-emerald-400'
+                    }`}
+                  >
+                    <div className="min-w-0 pr-2">
+                      <div className="font-gauge text-xs font-bold truncate">{phone.name}</div>
+                      <div className="text-[10px] font-mono-telemetry text-slate-500 truncate">
+                        BT WPP + HFP · {phone.mac}
+                      </div>
+                    </div>
+                    <span className="px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-gauge font-bold shrink-0">
+                      {isPhoneConnected && connectedPhoneName === phone.name ? 'ACTIVE' : 'CONNECT'}
+                    </span>
+                  </button>
+                ))}
+
+                {availableUsbPhone && (
+                  <button
+                    onClick={handleConnectUsbPhone}
+                    className={`w-full px-2.5 py-2 rounded-xl border flex items-center justify-between text-left ${
+                      isLight
+                        ? 'bg-amber-50 border-black hover:bg-amber-100'
+                        : 'bg-amber-950/30 border-amber-500/70 hover:bg-amber-950/50'
+                    }`}
+                  >
+                    <div className="min-w-0 pr-2 flex items-center gap-1.5">
+                      <Usb className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                      <div className="min-w-0">
+                        <div className="font-gauge text-xs font-bold truncate">{availableUsbPhone}</div>
+                        <div className="text-[10px] font-mono-telemetry text-slate-500">USB Cable Attached</div>
+                      </div>
+                    </div>
+                    <span className="px-2 py-1 rounded-lg bg-amber-600 text-white text-[10px] font-gauge font-bold shrink-0">
+                      LINK USB
+                    </span>
+                  </button>
+                )}
+
+                {pairedPhones.length === 0 && !availableUsbPhone && (
+                  <div className="h-full flex flex-col items-center justify-center text-center px-2 gap-1.5 py-2">
+                    {hasNativeBridge ? (
+                      <>
+                        <div className="text-xs font-gauge font-bold">Pair Phone in emteria.OS Bluetooth</div>
+                        <div className="text-[10px] text-slate-500">
+                          Pair once in Android Settings → Bluetooth, then tap Refresh to connect Media, Navigation &amp; Calls.
+                        </div>
+                      </>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-2 w-full">
+                        <button
+                          onClick={onStartAndroidAuto}
+                          className="p-2.5 rounded-xl border border-emerald-500/50 bg-emerald-600/15 hover:bg-emerald-600/25 text-left"
+                        >
+                          <div className="font-gauge font-bold text-xs">Wireless Android Auto</div>
+                          <div className="text-[10px] font-mono-telemetry text-slate-400">Preview BT WPP</div>
+                        </button>
+                        <button
+                          onClick={onStartCarPlay}
+                          className="p-2.5 rounded-xl border border-sky-500/50 bg-sky-600/15 hover:bg-sky-600/25 text-left"
+                        >
+                          <div className="font-gauge font-bold text-xs">Apple CarPlay</div>
+                          <div className="text-[10px] font-mono-telemetry text-slate-400">Preview Link</div>
+                        </button>
+                      </div>
+                    )}
                   </div>
-                </button>
+                )}
               </div>
 
               {isPhoneConnected ? (
                 <button
-                  onClick={() => {
-                    try {
-                      window.IshminNativeBridge?.disconnectOpenHeadunit?.();
-                    } catch {
-                      // ignore
-                    }
-                    onDisconnectProjection();
-                  }}
-                  className="py-1.5 rounded-xl border border-rose-500/40 text-rose-500 text-xs font-gauge font-bold"
+                  onClick={onDisconnectProjection}
+                  className="py-1.5 rounded-xl border border-rose-500/60 bg-rose-600/10 text-rose-500 text-xs font-gauge font-bold shrink-0"
                 >
                   Disconnect ({connectedPhoneName})
                 </button>
               ) : (
-                <div className="text-[11px] font-mono-telemetry text-slate-400">
-                  Powered by Open Headunit · Primary Display 0 only (Cluster isolated)
+                <div className="text-[10px] font-mono-telemetry text-slate-500 truncate shrink-0">
+                  {aaSessionDetail || 'Connects Media, Maps & Calls ONLY when tapped · Display 0 only'}
                 </div>
               )}
             </div>
@@ -1442,42 +1643,76 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
             </div>
           )}
 
-          {/* 8. SETTINGS (60% Quick Controls) */}
+          {/* 8. SETTINGS (60% Quick Controls + 5 Cockpit Display Themes) */}
           {centerFocus === 'settings' && (
             <div
               onClick={() => onNavigateTo('settings')}
-              className="flex-1 flex flex-col justify-between cursor-pointer pr-6"
+              className="flex-1 flex flex-col justify-between cursor-pointer pr-6 min-h-0"
             >
               <div className="flex items-center gap-2">
                 <Settings className="w-4 h-4 text-sky-500" />
                 <span className="font-gauge font-bold text-xs uppercase tracking-wider">SETTINGS</span>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 my-auto" onClick={(e) => e.stopPropagation()}>
-                <button
-                  onClick={onToggleDriveMode}
-                  className={`p-3 rounded-xl border text-left ${isLight ? 'bg-[#eae9e3] border-black' : 'bg-[#080d17] border-white'}`}
-                >
-                  <span className="text-[10px] font-gauge text-slate-500 block">DRIVE MODE</span>
-                  <span className="font-gauge text-lg font-bold text-sky-600 flex items-center gap-1">
-                    <Zap className="w-4 h-4" />
-                    {driveMode}
+              <div className="my-auto space-y-2" onClick={(e) => e.stopPropagation()}>
+                <div>
+                  <span className="text-[10px] font-gauge text-slate-500 block mb-1 uppercase tracking-wider">
+                    Cockpit Display Theme
                   </span>
-                </button>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {COCKPIT_CLUSTER_THEMES.map((item) => {
+                      const active = cockpitClusterTheme === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          onClick={() => onSetCockpitClusterTheme(item.id)}
+                          className={`px-2 py-1.5 rounded-lg border text-[11px] font-gauge font-bold transition-all whitespace-nowrap ${
+                            active
+                              ? isLight
+                                ? 'bg-[#a6e62e] border-black text-slate-950'
+                                : 'bg-[#b8f23c] border-white text-slate-950'
+                              : isLight
+                              ? 'bg-[#eae9e3] border-black text-slate-800 hover:bg-[#e1e0d9]'
+                              : 'bg-[#080d17] border-white/70 text-slate-200 hover:bg-slate-800'
+                          }`}
+                        >
+                          {item.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
-                <button
-                  onClick={toggleTheme}
-                  className={`p-3 rounded-xl border text-left ${isLight ? 'bg-[#eae9e3] border-black' : 'bg-[#080d17] border-white'}`}
-                >
-                  <span className="text-[10px] font-gauge text-slate-500 block">DISPLAY THEME</span>
-                  <span className="font-gauge text-lg font-bold flex items-center gap-1">
-                    {isLight ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4 text-cyan-400" />}
-                    {isLight ? 'LIGHT' : 'DARK'}
-                  </span>
-                </button>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={onToggleDriveMode}
+                    className={`px-2.5 py-2 rounded-xl border text-left flex items-center justify-between ${
+                      isLight ? 'bg-[#eae9e3] border-black' : 'bg-[#080d17] border-white'
+                    }`}
+                  >
+                    <span className="text-[10px] font-gauge text-slate-500">DRIVE MODE</span>
+                    <span className="font-gauge text-xs font-bold text-sky-600 flex items-center gap-1">
+                      <Zap className="w-3.5 h-3.5" />
+                      {driveMode}
+                    </span>
+                  </button>
+
+                  <button
+                    onClick={toggleTheme}
+                    className={`px-2.5 py-2 rounded-xl border text-left flex items-center justify-between ${
+                      isLight ? 'bg-[#eae9e3] border-black' : 'bg-[#080d17] border-white'
+                    }`}
+                  >
+                    <span className="text-[10px] font-gauge text-slate-500">MODE</span>
+                    <span className="font-gauge text-xs font-bold flex items-center gap-1">
+                      {isLight ? <Sun className="w-3.5 h-3.5 text-amber-500" /> : <Moon className="w-3.5 h-3.5 text-cyan-400" />}
+                      {isLight ? 'LIGHT' : 'DARK'}
+                    </span>
+                  </button>
+                </div>
               </div>
 
-              <div className="text-[11px] font-mono-telemetry text-slate-500">
+              <div className="text-[10px] font-mono-telemetry text-slate-500">
                 Tap dotted square for full Settings
               </div>
             </div>
@@ -1622,15 +1857,15 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
             centerFocus === 'settings' ? tileActive : tileBase
           }`}
         >
-          <div>
+          <div className="min-w-0 pr-1">
             <span className="text-[11px] font-gauge font-bold tracking-wider uppercase block">
               SETTINGS
             </span>
-            <span className="text-[10px] font-mono-telemetry text-slate-400">
-              {driveMode} · {isLight ? 'Light' : 'Dark'}
+            <span className="text-[10px] font-mono-telemetry text-slate-400 block truncate">
+              {COCKPIT_CLUSTER_THEMES.find((t) => t.id === cockpitClusterTheme)?.label || 'Lime Pulse'} · {driveMode}
             </span>
           </div>
-          <Settings className="w-4 h-4 text-slate-400" />
+          <Settings className="w-4 h-4 text-slate-400 shrink-0" />
         </div>
       </div>
     </div>

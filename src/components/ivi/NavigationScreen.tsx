@@ -2,7 +2,7 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  * Ishmin Motors EV Cockpit - Fullscreen Live Google Maps Navigation Interface
- * Zero hardcoded dummy routes; displays real interactive Google Maps + 1-tap live USB Android Auto handoff on Display 0.
+ * Zero hardcoded dummy routes; displays real interactive Google Maps on Display 0 (Cluster isolated).
  */
 
 import React, { useState, useEffect } from 'react';
@@ -10,22 +10,29 @@ import {
   Navigation,
   Search,
   ArrowLeft,
-  ExternalLink,
   Smartphone,
   LocateFixed,
+  MapPin,
+  PanelTop,
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
-import { ProjectionStatus } from '../../types/telemetry';
+import { ClusterNavLayout, ProjectionStatus } from '../../types/telemetry';
 
 interface NavigationScreenProps {
   onBack: () => void;
   ambientTempC: number;
   projection?: ProjectionStatus;
+  clusterNavLayout?: ClusterNavLayout;
+  onToggleClusterMaps?: () => void;
+  onToggleClusterNavFull?: () => void;
 }
 
 export const NavigationScreen: React.FC<NavigationScreenProps> = ({
   onBack,
   projection,
+  clusterNavLayout = 'Standard',
+  onToggleClusterMaps,
+  onToggleClusterNavFull,
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
@@ -35,17 +42,9 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
     projection!.activeType !== 'NONE' &&
     projection!.projectionState === 'ACTIVE_STREAMING';
   const connectedPhoneName =
-    projection?.deviceModel && projection.deviceModel !== 'Disconnected'
+    projection?.deviceModel && projection.deviceModel !== 'Not Connected'
       ? projection.deviceModel
       : 'Android Phone';
-
-  const hasExternalAaReceiver = (() => {
-    try {
-      return Boolean(window.IshminNativeBridge?.hasExternalAaReceiver?.());
-    } catch {
-      return false;
-    }
-  })();
 
   const [searchInput, setSearchInput] = useState('');
   const [mapQuery, setMapQuery] = useState('India');
@@ -139,17 +138,45 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
           {isPhoneConnected && (
             <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-600/15 border border-emerald-500/60 text-xs font-gauge font-bold">
               <Smartphone className="w-3.5 h-3.5 text-emerald-500" />
-              <span className="truncate max-w-[140px]">{connectedPhoneName}</span>
+              <span className="truncate max-w-[150px]">{connectedPhoneName}</span>
             </div>
           )}
 
-          {hasExternalAaReceiver && (
+          {onToggleClusterMaps && (
             <button
-              onClick={() => window.IshminNativeBridge?.launchExternalAndroidAuto?.()}
-              className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-gauge font-bold flex items-center gap-1.5"
+              onClick={onToggleClusterMaps}
+              title="Project Split Navigation onto Cluster"
+              className={`px-3 py-2 rounded-xl border text-xs font-gauge font-bold flex items-center gap-1.5 whitespace-nowrap transition-all ${
+                clusterNavLayout === 'Nav split'
+                  ? isLight
+                    ? 'bg-[#a6e62e] border-black text-slate-950'
+                    : 'bg-[#b8f23c] border-white text-slate-950'
+                  : isLight
+                  ? 'bg-[#eae9e3] border-black text-slate-900 hover:bg-[#deddd6]'
+                  : 'bg-[#070b14] border-white text-cyan-300 hover:bg-slate-800'
+              }`}
             >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>MIRROR PHONE</span>
+              <MapPin className="w-3.5 h-3.5" />
+              <span>Split</span>
+            </button>
+          )}
+
+          {onToggleClusterNavFull && (
+            <button
+              onClick={onToggleClusterNavFull}
+              title="Expand Navigation to Full Extended View on Cluster"
+              className={`px-3 py-2 rounded-xl border text-xs font-gauge font-bold flex items-center gap-1.5 whitespace-nowrap transition-all ${
+                clusterNavLayout === 'Nav full'
+                  ? isLight
+                    ? 'bg-[#a6e62e] border-black text-slate-950'
+                    : 'bg-[#b8f23c] border-white text-slate-950'
+                  : isLight
+                  ? 'bg-[#eae9e3] border-black text-slate-900 hover:bg-[#deddd6]'
+                  : 'bg-[#070b14] border-white text-cyan-300 hover:bg-slate-800'
+              }`}
+            >
+              <PanelTop className="w-3.5 h-3.5" />
+              <span>Full</span>
             </button>
           )}
 
@@ -180,7 +207,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
             <Navigation className="w-10 h-10 text-sky-500" />
             <h2 className="font-gauge text-base font-bold">GOOGLE MAPS OFFLINE</h2>
             <p className="text-xs text-slate-400 max-w-md">
-              Connect Raspberry Pi Wi-Fi for live Google Maps, or run Open Headunit (bundled in provisioner) to mirror live Google Maps directly from your USB-connected smartphone.
+              Connect Raspberry Pi Wi-Fi or your smartphone hotspot to load live Google Maps navigation on Display 0.
             </p>
           </div>
         )}

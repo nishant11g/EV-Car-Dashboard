@@ -21,9 +21,12 @@ import {
   CloudDbConfig,
   CloudDbSyncLog,
   StreamingMusicApp,
-  FmStation
+  FmStation,
+  CockpitClusterTheme,
+  ClusterNavLayout
 } from '../types/telemetry';
 import { INITIAL_DTCS, CRITICAL_FAULT_DTC } from '../data/dtcDatabase';
+import { indicatorSound } from './indicatorSound';
 
 export const INDIAN_FM_STATIONS: FmStation[] = [
   { freqMhz: '91.1', name: 'Radio City', city: 'FM' },
@@ -34,21 +37,17 @@ export const INDIAN_FM_STATIONS: FmStation[] = [
 ];
 
 export const STREAMING_TRACKS: Record<StreamingMusicApp, { title: string; artist: string }[]> = {
-  'Spotify': [
-    { title: 'Kesariya (Lo-Fi Mix)', artist: 'Arijit Singh' },
-    { title: 'Chaleya', artist: 'Anirudh Ravichander' },
-  ],
-  'YT Music': [
-    { title: 'Aankhon Se Batana', artist: 'Dikshant' },
-    { title: 'Kho Gaye', artist: 'Taaruk Raina' },
+  'YouTube Music': [
+    { title: 'Phone Audio Active', artist: 'YouTube Music' },
   ],
   'Amazon Music': [
-    { title: 'Tere Vaaste', artist: 'Sachin-Jigar' },
-    { title: 'Apna Bana Le', artist: 'Arijit Singh' },
+    { title: 'Phone Audio Active', artist: 'Amazon Music' },
   ],
-  'Gaana': [
-    { title: 'Ilahi', artist: 'Arijit Singh' },
-    { title: 'Sooraj Dooba Hain', artist: 'Aditi Singh Sharma' },
+  'JioSaavn': [
+    { title: 'Phone Audio Active', artist: 'JioSaavn' },
+  ],
+  'Spotify': [
+    { title: 'Phone Audio Active', artist: 'Spotify' },
   ],
 };
 
@@ -77,8 +76,11 @@ class TelemetryService {
   public reverseCameraActive: boolean = false;
   public isIviCrashed: boolean = false; // For testing RFQ Fault Isolation & Decoupling
 
-  // IVI -> Cluster Navigation Map Enablement (Only Navigation Maps can push to Cluster)
+  // IVI -> Cluster Cockpit Theme (5 themes, default Lime Pulse = 'Main') & 3-State Navigation Layout
+  public cockpitClusterTheme: CockpitClusterTheme = 'Main';
+  public clusterNavLayout: ClusterNavLayout = 'Standard';
   public clusterMapsEnabled: boolean = false;
+  public autoHeadlightTheme: boolean = true;
 
   // System Volume (Always visible on top of IVI Center Screen)
   public systemVolume: number = 68;
@@ -86,7 +88,7 @@ class TelemetryService {
 
   // Indian FM & Connected Streaming Audio State
   public fmStationIndex: number = 2; // 98.3 Radio Mirchi
-  public streamingApp: StreamingMusicApp = 'Spotify';
+  public streamingApp: StreamingMusicApp = 'YouTube Music';
   public trackIndex: number = 0;
   public isPlayingMedia: boolean = true;
 
@@ -115,6 +117,7 @@ class TelemetryService {
     seatbeltReminder: false,
     leftIndicator: false,
     rightIndicator: false,
+    lowBeam: false,
     highBeam: false,
     positionLamps: true,
     fogLamps: false,
@@ -311,9 +314,38 @@ class TelemetryService {
       if (savedConfig) {
         this.cloudDbConfig = { ...this.cloudDbConfig, ...JSON.parse(savedConfig) };
       }
-      const savedClusterMaps = localStorage.getItem('ishmin_cluster_maps');
-      if (savedClusterMaps === 'true') {
-        this.clusterMapsEnabled = true;
+      const savedClusterTheme = localStorage.getItem('ishmin_cockpit_cluster_theme');
+      if (
+        savedClusterTheme === 'Main' ||
+        savedClusterTheme === 'Horizon' ||
+        savedClusterTheme === 'Glass' ||
+        savedClusterTheme === 'Sprint' ||
+        savedClusterTheme === 'Rangoli'
+      ) {
+        this.cockpitClusterTheme = savedClusterTheme;
+      }
+      const savedNavLayout = localStorage.getItem('ishmin_cluster_nav_layout');
+      if (
+        savedNavLayout === 'Standard' ||
+        savedNavLayout === 'Nav split' ||
+        savedNavLayout === 'Nav full'
+      ) {
+        this.clusterNavLayout = savedNavLayout;
+        this.clusterMapsEnabled = savedNavLayout !== 'Standard';
+      } else {
+        const savedClusterMaps = localStorage.getItem('ishmin_cluster_maps');
+        if (savedClusterMaps === 'true') {
+          this.clusterMapsEnabled = true;
+          this.clusterNavLayout = 'Nav split';
+        }
+      }
+      const savedAutoHeadlight = localStorage.getItem('ishmin_auto_headlight_theme');
+      if (savedAutoHeadlight === 'false') {
+        this.autoHeadlightTheme = false;
+      }
+      const savedHeadlights = localStorage.getItem('ishmin_headlights_on');
+      if (savedHeadlights === 'true') {
+        this.telltales.lowBeam = true;
       }
     } catch {
       // ignore
@@ -321,8 +353,75 @@ class TelemetryService {
 
     if (typeof window !== 'undefined') {
       window.addEventListener('storage', (e) => {
-        if (e.key === 'ishmin_cluster_maps') {
+        if (e.key === 'ishmin_cockpit_cluster_theme' && e.newValue) {
+          if (
+            e.newValue === 'Main' ||
+            e.newValue === 'Horizon' ||
+            e.newValue === 'Glass' ||
+            e.newValue === 'Sprint' ||
+            e.newValue === 'Rangoli'
+          ) {
+            this.cockpitClusterTheme = e.newValue;
+            this.notify();
+          }
+        } else if (e.key === 'ishmin_cluster_nav_layout' && e.newValue) {
+          if (
+            e.newValue === 'Standard' ||
+            e.newValue === 'Nav split' ||
+            e.newValue === 'Nav full'
+          ) {
+            this.clusterNavLayout = e.newValue;
+            this.clusterMapsEnabled = e.newValue !== 'Standard';
+            this.notify();
+          }
+        } else if (e.key === 'ishmin_cluster_maps') {
           this.clusterMapsEnabled = e.newValue === 'true';
+          this.clusterNavLayout = this.clusterMapsEnabled ? 'Nav split' : 'Standard';
+          this.notify();
+        } else if (e.key === 'ishmin_headlights_on') {
+          const on = e.newValue === 'true';
+          this.telltales.lowBeam = on;
+          if (!on) this.telltales.highBeam = false;
+          this.notify();
+        } else if (e.key === 'ishmin_auto_headlight_theme') {
+          this.autoHeadlightTheme = e.newValue !== 'false';
+          this.notify();
+        }
+      });
+
+      window.addEventListener('ishmin-cluster-sync', (ev: Event) => {
+        const detail = (
+          ev as CustomEvent<{
+            clusterTheme?: string;
+            navLayout?: string;
+          }>
+        ).detail;
+        if (!detail) return;
+        let changed = false;
+        if (
+          detail.clusterTheme === 'Main' ||
+          detail.clusterTheme === 'Horizon' ||
+          detail.clusterTheme === 'Glass' ||
+          detail.clusterTheme === 'Sprint' ||
+          detail.clusterTheme === 'Rangoli'
+        ) {
+          if (this.cockpitClusterTheme !== detail.clusterTheme) {
+            this.cockpitClusterTheme = detail.clusterTheme;
+            changed = true;
+          }
+        }
+        if (
+          detail.navLayout === 'Standard' ||
+          detail.navLayout === 'Nav split' ||
+          detail.navLayout === 'Nav full'
+        ) {
+          if (this.clusterNavLayout !== detail.navLayout) {
+            this.clusterNavLayout = detail.navLayout;
+            this.clusterMapsEnabled = detail.navLayout !== 'Standard';
+            changed = true;
+          }
+        }
+        if (changed) {
           this.notify();
         }
       });
@@ -367,13 +466,30 @@ class TelemetryService {
       this.notify();
     }, 100);
 
-    // Indicator flasher at 1.5 Hz
+    // Indicator flasher at 1.5 Hz (alternating 'tik' ON / 'tak' OFF relay sound)
+    this.startIndicatorFlasherTimer();
+  }
+
+  private startIndicatorFlasherTimer() {
+    if (this.flashIndicatorTimer !== null) {
+      window.clearInterval(this.flashIndicatorTimer);
+    }
     this.flashIndicatorTimer = window.setInterval(() => {
       this.indicatorTick = !this.indicatorTick;
       if (this.telltales.leftIndicator || this.telltales.rightIndicator) {
+        indicatorSound.playRelayClick(this.indicatorTick);
         this.notify();
       }
     }, 333);
+  }
+
+  private onIndicatorToggled(isNowActive: boolean) {
+    indicatorSound.prime();
+    if (isNowActive) {
+      this.indicatorTick = true;
+      indicatorSound.playRelayClick(true);
+      this.startIndicatorFlasherTimer();
+    }
   }
 
   public getIndicatorFlash(): boolean {
@@ -537,12 +653,14 @@ class TelemetryService {
   public toggleLeftIndicator() {
     this.telltales.leftIndicator = !this.telltales.leftIndicator;
     if (this.telltales.leftIndicator) this.telltales.rightIndicator = false;
+    this.onIndicatorToggled(this.telltales.leftIndicator || this.telltales.rightIndicator);
     this.notify();
   }
 
   public toggleRightIndicator() {
     this.telltales.rightIndicator = !this.telltales.rightIndicator;
     if (this.telltales.rightIndicator) this.telltales.leftIndicator = false;
+    this.onIndicatorToggled(this.telltales.leftIndicator || this.telltales.rightIndicator);
     this.notify();
   }
 
@@ -555,11 +673,48 @@ class TelemetryService {
       this.telltales.leftIndicator = true;
       this.telltales.rightIndicator = true;
     }
+    this.onIndicatorToggled(this.telltales.leftIndicator || this.telltales.rightIndicator);
+    this.notify();
+  }
+
+  public isHeadlightsOn(): boolean {
+    return Boolean(this.telltales.lowBeam || this.telltales.highBeam);
+  }
+
+  private persistHeadlightsState() {
+    try {
+      localStorage.setItem('ishmin_headlights_on', String(this.isHeadlightsOn()));
+    } catch {
+      // ignore
+    }
+  }
+
+  public setHeadlights(on: boolean) {
+    this.telltales.lowBeam = on;
+    if (!on) {
+      this.telltales.highBeam = false;
+    }
+    this.persistHeadlightsState();
+    this.notify();
+  }
+
+  public toggleHeadlights() {
+    this.setHeadlights(!this.isHeadlightsOn());
+  }
+
+  public setAutoHeadlightTheme(enabled: boolean) {
+    this.autoHeadlightTheme = enabled;
+    try {
+      localStorage.setItem('ishmin_auto_headlight_theme', String(enabled));
+    } catch {
+      // ignore
+    }
     this.notify();
   }
 
   public toggleHighBeam() {
     this.telltales.highBeam = !this.telltales.highBeam;
+    this.persistHeadlightsState();
     this.notify();
   }
 
@@ -683,14 +838,53 @@ class TelemetryService {
     this.notify();
   }
 
-  public toggleClusterMaps() {
-    this.clusterMapsEnabled = !this.clusterMapsEnabled;
+  private pushNativeClusterSync() {
     try {
+      const colorMode = localStorage.getItem('ishmin_cockpit_theme') || 'light';
+      (window as any).IshminNativeBridge?.syncClusterDisplay?.(
+        this.cockpitClusterTheme,
+        this.clusterNavLayout,
+        colorMode
+      );
+    } catch {
+      // ignore in browser preview
+    }
+  }
+
+  public setCockpitClusterTheme(theme: CockpitClusterTheme) {
+    this.cockpitClusterTheme = theme;
+    try {
+      localStorage.setItem('ishmin_cockpit_cluster_theme', theme);
+    } catch {
+      // ignore
+    }
+    this.pushNativeClusterSync();
+    this.notify();
+  }
+
+  public setClusterNavLayout(layout: ClusterNavLayout) {
+    this.clusterNavLayout = layout;
+    this.clusterMapsEnabled = layout !== 'Standard';
+    try {
+      localStorage.setItem('ishmin_cluster_nav_layout', layout);
       localStorage.setItem('ishmin_cluster_maps', String(this.clusterMapsEnabled));
     } catch {
       // ignore
     }
+    this.pushNativeClusterSync();
     this.notify();
+  }
+
+  public toggleClusterMaps() {
+    const nextLayout: ClusterNavLayout =
+      this.clusterNavLayout === 'Nav split' ? 'Standard' : 'Nav split';
+    this.setClusterNavLayout(nextLayout);
+  }
+
+  public toggleClusterNavFull() {
+    const nextLayout: ClusterNavLayout =
+      this.clusterNavLayout === 'Nav full' ? 'Standard' : 'Nav full';
+    this.setClusterNavLayout(nextLayout);
   }
 
   public stepSystemVolume(delta: number) {
@@ -796,13 +990,21 @@ class TelemetryService {
     }, 400);
   }
 
-  public connectUsbAndroidAuto(deviceName?: string, _protocol?: string) {
+  public connectUsbAndroidAuto(deviceName?: string, protocol?: string) {
+    const isWireless = Boolean(protocol && protocol.toUpperCase().includes('WIRELESS'));
     this.projection.activeType = 'ANDROID_AUTO';
-    this.projection.connectionMode = 'USB_WIRED';
-    this.projection.deviceModel = deviceName && deviceName.trim() ? deviceName.trim() : 'Android Smartphone (USB)';
+    this.projection.connectionMode = isWireless ? 'WIRELESS_5GHZ' : 'USB_WIRED';
+    this.projection.deviceModel =
+      deviceName && deviceName.trim()
+        ? deviceName.trim()
+        : isWireless
+        ? 'Android Phone (Wireless)'
+        : 'Android Phone (USB)';
     this.projection.wirelessBtPaired = true;
-    this.projection.latencyMs = 12;
-    this.projection.screenResolution = '1024x600 @ 60fps (USB)';
+    this.projection.latencyMs = isWireless ? 28 : 12;
+    this.projection.screenResolution = isWireless
+      ? '1024x600 @ 60fps (Wireless)'
+      : '1024x600 @ 60fps (USB)';
     this.projection.audioChannels = { mediaMusic: true, voiceGuidance: true, phoneCall: true };
     this.projection.projectionState = 'ACTIVE_STREAMING';
     this.projection.certStatus = 'VERIFIED_GAL_GOOGLE';

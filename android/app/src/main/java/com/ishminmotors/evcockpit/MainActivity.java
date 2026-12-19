@@ -10,7 +10,6 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
 import android.content.BroadcastReceiver;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -50,12 +49,9 @@ import java.util.Set;
  * Ishmin Motors EV Cockpit v0.3 — Raspberry Pi 4B (emteria.OS Android 16) Host Activity.
  * - Display 0 (7.0" DSI Ribbon Touch, 180-deg reverseLandscape): Primary IVI fullscreen kiosk.
  * - Display 1 (7.9" Micro-HDMI Non-Touch): Automatic ClusterPresentation (?mode=cluster_standalone)
- *   isolated strictly from USB/AOA Android Auto events.
- * - Root Boot Provisioner: Installs 180-deg pre-rotated Fiery Run bootanimation.zip, disables
- *   rainbow splash, applies early 180-deg rotation, and locks this app as persistent HOME launcher.
- * - USB Laptop Detection: Unlocks Admin Console automatically when a Laptop connects over USB.
- * - USB Phone Detection: Performs AOA v1/v2 handshake, resolves real USB/Bluetooth phone name,
- *   and hands off live AAP video/HFP calls strictly on Display 0 if Headunit Reloaded/AutoKit is installed.
+ *   isolated strictly from Android Auto / CarPlay phone connections.
+ * - Built-In Wireless Android Auto (Bluetooth WPP RFCOMM + HFP + TCP:5288 + AVRCP Media) & USB AOA:
+ *   STRICTLY USER-INITIATED — only connects when the driver explicitly taps the AA / CARPLAY card box!
  */
 public class MainActivity extends BridgeActivity {
 
@@ -64,40 +60,26 @@ public class MainActivity extends BridgeActivity {
     private static final int AOA_VID_GOOGLE = 0x18D1;
     private static final int AOA_PID_MIN = 0x2D00;
     private static final int AOA_PID_MAX = 0x2D05;
-    private static final long USB_POLL_INTERVAL_MS = 2000L;
-
-    // Open Headunit (https://github.com/andreknieriem/open-headunit) official contract constants
-    private static final String OPEN_HEADUNIT_PKG = "com.andrerinas.headunitrevived";
-    private static final String OPEN_HEADUNIT_AUTOMATION_RECEIVER = "com.andrerinas.openheadunit.automation.AutomationReceiver";
-    private static final String OPEN_HEADUNIT_ACTION_PREFIX = "com.andrerinas.openheadunit.";
-    private static final String OPEN_HEADUNIT_SESSION_STATE_ACTION = "com.andrerinas.headunitrevived.SESSION_STATE";
-
-    // Known real Android Auto / CarPlay Head Unit (AAP H.264 video + HFP audio) receiver packages
-    private static final String[] EXTERNAL_AA_RECEIVER_PACKAGES = new String[] {
-        OPEN_HEADUNIT_PKG,                       // Open Headunit (andreknieriem/open-headunit) — PRIMARY
-        "gb.xxy.hr",                             // Headunit Reloaded (Full)
-        "gb.xxy.trial",                          // Headunit Reloaded (Trial)
-        "com.google.android.embedded.projection",// Google AA Receiver
-        "cn.manstep.phonemirrorBox",             // AutoKit / CarLinkit
-        "com.zjinnova.zlink"                     // ZLINK
-    };
+    private static final long USB_POLL_INTERVAL_MS = 2500L;
 
     private DisplayManager displayManager;
     private ClusterPresentation clusterPresentation;
     private UsbManager usbManager;
+    private WirelessAndroidAutoManager wirelessAaManager;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     private volatile boolean hasSecondaryDisplay = false;
     private volatile boolean isSecondaryClusterReady = false;
+    private volatile String lastClusterSyncPayload = null;
 
     private boolean isLaptopUsbConnected = false;
-    private boolean isPhoneUsbConnected = false;
     private String lastLaptopDeviceName = "";
-    private String lastPhoneDeviceName = "";
+
+    // USB phone availability is tracked passively; Android Auto ONLY activates when user clicks AA/CARPLAY card!
+    private volatile boolean usbPhonePresent = false;
+    private volatile String availableUsbPhoneName = "";
+    private volatile boolean userActivatedUsbAa = false;
     private String cachedPreAoaPhoneName = "";
-    private String openHeadunitSessionState = "disconnected";
-    private int lastAoaRequestedDeviceId = -1;
-    private long lastExternalAaLaunchMs = 0L;
 
     private final Runnable usbPollRunnable = new Runnable() {
         @Override
@@ -152,27 +134,15 @@ public class MainActivity extends BridgeActivity {
                     lastLaptopDeviceName = laptopActive ? "USB-C Laptop Host (ADB/Data)" : "";
                     dispatchUsbEvent("LAPTOP_ADMIN", isLaptopUsbConnected, lastLaptopDeviceName, "USB_GADGET");
                 }
-            } else if (UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(action)) {
-                UsbDevice device = getUsbDeviceFromIntent(intent);
-                if (device != null) {
-                    handleAttachedUsbDevice(device);
-                } else {
-                    scanConnectedUsbDevices();
-                }
-            } else if (UsbManager.ACTION_USB_DEVICE_DETACHED.equals(action)) {
-                lastAoaRequestedDeviceId = -1;
+            } else if (UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(action)
+                || UsbManager.ACTION_USB_DEVICE_DETACHED.equals(action)) {
                 scanConnectedUsbDevices();
             } else if (ACTION_USB_PERMISSION.equals(action)) {
                 boolean granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false);
                 UsbDevice device = getUsbDeviceFromIntent(intent);
-                if (granted && device != null && isPhoneUsbDevice(device)) {
+                if (granted && userActivatedUsbAa && device != null && isPhoneUsbDevice(device)) {
                     initiateAndroidAutoAoaHandshake(device);
                 }
-            } else if (OPEN_HEADUNIT_SESSION_STATE_ACTION.equals(action)) {
-                String state = intent.getStringExtra("state");
-                String transport = intent.getStringExtra("transport");
-                String reason = intent.getStringExtra("reason");
-                handleOpenHeadunitSessionState(state, transport, reason);
             }
         }
     };
@@ -198,6 +168,27 @@ public class MainActivity extends BridgeActivity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().getDecorView().setBackgroundColor(Color.BLACK);
         enableImmersiveMode();
+
+        // Initialize native in-app Wireless Android Auto (Bluetooth WPP + HFP + TCP:5288) — stays IDLE until user taps AA/CARPLAY!
+        wirelessAaManager = new WirelessAndroidAutoManager(this, new WirelessAndroidAutoManager.SessionListener() {
+            @Override
+            public void onSessionStateChanged(
+                boolean connected,
+                String stage,
+                String phoneName,
+                String phoneMac,
+                String transport,
+                String detail
+            ) {
+                dispatchUsbEvent("PHONE_USB_AA", connected, phoneName, transport + ":" + stage);
+                dispatchPhoneSessionDetail(connected, stage, phoneName, phoneMac, transport, detail);
+            }
+
+            @Override
+            public void onCallStateChanged(String callState, String phoneNumber, String phoneName) {
+                dispatchPhoneCallEvent(callState, phoneNumber, phoneName);
+            }
+        });
 
         // Keep WebView background pure black to prevent any white flash during initial load
         if (getBridge() != null && getBridge().getWebView() != null) {
@@ -243,7 +234,7 @@ public class MainActivity extends BridgeActivity {
         mainHandler.postDelayed(this::dispatchDisplayStatusEvent, 800);
         mainHandler.postDelayed(this::dispatchDisplayStatusEvent, 2000);
 
-        // Check initial USB devices after WebView mounts and keep polling every 2s
+        // Passive USB scan (never auto-activates Android Auto until user clicks AA / CARPLAY card)
         mainHandler.postDelayed(this::scanConnectedUsbDevices, 1200);
     }
 
@@ -266,77 +257,86 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public void scanUsbNow() {
-            mainHandler.post(() -> {
-                lastAoaRequestedDeviceId = -1;
-                scanConnectedUsbDevices();
-            });
+            mainHandler.post(() -> scanConnectedUsbDevices());
         }
 
         @JavascriptInterface
-        public boolean hasExternalAaReceiver() {
-            return findInstalledExternalAaReceiver() != null;
+        public void syncClusterDisplay(String clusterTheme, String navLayout, String colorMode) {
+            try {
+                JSONObject payload = new JSONObject();
+                payload.put("clusterTheme", clusterTheme != null ? clusterTheme : "Main");
+                payload.put("navLayout", navLayout != null ? navLayout : "Standard");
+                payload.put("colorMode", colorMode != null ? colorMode : "light");
+                String json = payload.toString();
+                lastClusterSyncPayload = json;
+                mainHandler.post(() -> {
+                    if (clusterPresentation != null && clusterPresentation.isShowing()) {
+                        clusterPresentation.applyClusterSync(json);
+                    }
+                });
+            } catch (Exception ignored) {
+                // ignore
+            }
         }
 
         @JavascriptInterface
-        public boolean isOpenHeadunitInstalled() {
-            return isPackageInstalled(OPEN_HEADUNIT_PKG);
+        public String getPairedPhonesJson() {
+            return wirelessAaManager != null ? wirelessAaManager.getPairedBluetoothPhonesJson() : "[]";
         }
 
         @JavascriptInterface
-        public String getExternalAaReceiverName() {
-            String pkg = findInstalledExternalAaReceiver();
-            if (OPEN_HEADUNIT_PKG.equals(pkg)) return "Open Headunit";
-            if ("gb.xxy.hr".equals(pkg)) return "Headunit Reloaded";
-            if ("gb.xxy.trial".equals(pkg)) return "Headunit Reloaded Trial";
-            if ("com.google.android.embedded.projection".equals(pkg)) return "Android Auto Receiver";
-            if ("cn.manstep.phonemirrorBox".equals(pkg)) return "AutoKit Receiver";
-            if ("com.zjinnova.zlink".equals(pkg)) return "ZLINK Receiver";
-            return "";
+        public String getAvailableUsbPhoneName() {
+            return usbPhonePresent ? availableUsbPhoneName : "";
         }
 
         @JavascriptInterface
-        public boolean launchExternalAndroidAuto() {
-            if (findInstalledExternalAaReceiver() == null) {
+        public String getDeviceWifiInfoJson() {
+            return wirelessAaManager != null ? wirelessAaManager.getLocalWifiInfoJson() : "{}";
+        }
+
+        /**
+         * User explicitly clicked a phone inside the AA / CARPLAY card -> connect Wireless Bluetooth WPP + HFP + TCP:5288!
+         */
+        @JavascriptInterface
+        public boolean connectPhoneWireless(String btMac, String phoneName, String wifiSsid, String wifiPass) {
+            if (wirelessAaManager == null) {
                 return false;
             }
-            mainHandler.post(() -> tryLaunchExternalAaReceiver(true));
+            userActivatedUsbAa = false;
+            mainHandler.post(() -> wirelessAaManager.connectWireless(btMac, phoneName, wifiSsid, wifiPass));
             return true;
         }
 
+        /**
+         * User explicitly clicked USB Android Auto inside the AA / CARPLAY card -> initiate USB AOA handshake!
+         */
         @JavascriptInterface
-        public boolean startOpenHeadunitWireless() {
-            if (!isPackageInstalled(OPEN_HEADUNIT_PKG)) {
+        public boolean connectPhoneUsb() {
+            UsbDevice phone = findAttachedUsbPhone();
+            if (phone == null) {
                 return false;
             }
-            mainHandler.post(() -> {
-                sendOpenHeadunitCommand("ACTION_START_WIRELESS", null, null);
-                tryLaunchExternalAaReceiver(true);
-            });
+            if (wirelessAaManager != null && wirelessAaManager.isActive()) {
+                wirelessAaManager.disconnect();
+            }
+            userActivatedUsbAa = true;
+            String label = resolveConnectedPhoneName(phone, isAndroidOpenAccessoryMode(phone));
+            dispatchUsbEvent("PHONE_USB_AA", true, label, "USB_AOA_CONNECTING");
+            mainHandler.post(() -> requestUsbPermissionAndHandshake(phone));
             return true;
         }
 
+        /**
+         * User explicitly clicked Disconnect -> cleanly stops Wireless Bluetooth/Wi-Fi & USB AA session!
+         */
         @JavascriptInterface
-        public void disconnectOpenHeadunit() {
-            if (!isPackageInstalled(OPEN_HEADUNIT_PKG)) {
-                return;
+        public void disconnectPhoneSession() {
+            userActivatedUsbAa = false;
+            if (wirelessAaManager != null) {
+                wirelessAaManager.disconnect();
             }
-            mainHandler.post(() -> sendOpenHeadunitCommand("ACTION_DISCONNECT", null, null));
-        }
-
-        @JavascriptInterface
-        public void setOpenHeadunitNightMode(String mode) {
-            if (!isPackageInstalled(OPEN_HEADUNIT_PKG)) {
-                return;
-            }
-            final String safeMode = ("day".equals(mode) || "night".equals(mode) || "auto".equals(mode))
-                ? mode
-                : "auto";
-            mainHandler.post(() -> sendOpenHeadunitCommand("ACTION_SET_NIGHT_MODE", "state", safeMode));
-        }
-
-        @JavascriptInterface
-        public String getOpenHeadunitSessionState() {
-            return openHeadunitSessionState;
+            dispatchUsbEvent("PHONE_USB_AA", false, "", "DISCONNECTED");
+            dispatchPhoneSessionDetail(false, "DISCONNECTED", "", "", "NONE", "Disconnected");
         }
 
         @JavascriptInterface
@@ -348,12 +348,11 @@ public class MainActivity extends BridgeActivity {
             if (clean.isEmpty()) {
                 return false;
             }
-            // If an external AAP receiver (Headunit Reloaded / AutoKit) is installed, launch it on Display 0
-            if (findInstalledExternalAaReceiver() != null) {
-                mainHandler.post(() -> tryLaunchExternalAaReceiver(true));
+            // 1. Primary path: Native Bluetooth HFP ATD<number>; command over RFCOMM
+            if (wirelessAaManager != null && wirelessAaManager.dialNumber(clean)) {
                 return true;
             }
-            // Otherwise hand off to Android system dialer / Bluetooth HFP dialer on Display 0 only
+            // 2. Fallback: System dialer on Primary Display 0 ONLY
             Intent dialIntent = new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(clean)));
             dialIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             if (dialIntent.resolveActivity(getPackageManager()) == null) {
@@ -363,10 +362,25 @@ public class MainActivity extends BridgeActivity {
                 try {
                     startActivityOnPrimaryDisplay(dialIntent);
                 } catch (Exception ignored) {
-                    // No system dialer available
+                    // ignore
                 }
             });
             return true;
+        }
+
+        @JavascriptInterface
+        public boolean answerPhoneCall() {
+            return wirelessAaManager != null && wirelessAaManager.answerCall();
+        }
+
+        @JavascriptInterface
+        public boolean hangUpPhoneCall() {
+            return wirelessAaManager != null && wirelessAaManager.hangUpCall();
+        }
+
+        @JavascriptInterface
+        public boolean sendMediaTransport(String command) {
+            return wirelessAaManager != null && wirelessAaManager.sendMediaTransport(command);
         }
     }
 
@@ -374,10 +388,7 @@ public class MainActivity extends BridgeActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (intent != null && UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(intent.getAction())) {
-            UsbDevice device = getUsbDeviceFromIntent(intent);
-            if (device != null) {
-                handleAttachedUsbDevice(device);
-            }
+            scanConnectedUsbDevices();
         }
     }
 
@@ -408,6 +419,9 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onDestroy() {
         mainHandler.removeCallbacksAndMessages(null);
+        if (wirelessAaManager != null) {
+            wirelessAaManager.disconnect();
+        }
         dismissClusterPresentation();
         if (displayManager != null) {
             displayManager.unregisterDisplayListener(displayListener);
@@ -426,7 +440,6 @@ public class MainActivity extends BridgeActivity {
         filter.addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED);
         filter.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
         filter.addAction(ACTION_USB_PERMISSION);
-        filter.addAction(OPEN_HEADUNIT_SESSION_STATE_ACTION);
         ContextCompat.registerReceiver(this, usbReceiver, filter, ContextCompat.RECEIVER_EXPORTED);
     }
 
@@ -438,6 +451,23 @@ public class MainActivity extends BridgeActivity {
         return intent.getParcelableExtra(UsbManager.EXTRA_DEVICE);
     }
 
+    private UsbDevice findAttachedUsbPhone() {
+        if (usbManager == null) return null;
+        HashMap<String, UsbDevice> devices = usbManager.getDeviceList();
+        if (devices == null) return null;
+        for (UsbDevice device : devices.values()) {
+            if (isPhoneUsbDevice(device)) {
+                return device;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Passively tracks connected USB Laptop Admin bridges and detects USB smartphone availability.
+     * IMPORTANT: Does NOT auto-connect Android Auto when a phone is plugged in — Android Auto ONLY
+     * activates when the driver explicitly clicks the AA / CARPLAY card box!
+     */
     private void scanConnectedUsbDevices() {
         if (usbManager == null) {
             return;
@@ -449,7 +479,6 @@ public class MainActivity extends BridgeActivity {
 
         if (devices != null) {
             for (UsbDevice device : devices.values()) {
-                // Check smartphone FIRST so phones exposing CDC-ACM/Modem interfaces are never misclassified as laptops
                 if (isPhoneUsbDevice(device)) {
                     phoneDevice = device;
                 } else if (isLaptopAdminBridge(device)) {
@@ -472,68 +501,26 @@ public class MainActivity extends BridgeActivity {
         if (phoneDevice != null) {
             boolean isAoaMode = isAndroidOpenAccessoryMode(phoneDevice);
             String phoneName = resolveConnectedPhoneName(phoneDevice, isAoaMode);
-            boolean newlyConnected = !isPhoneUsbConnected || !phoneName.equals(lastPhoneDeviceName);
-
-            if (newlyConnected) {
-                isPhoneUsbConnected = true;
-                lastPhoneDeviceName = phoneName;
-                dispatchUsbEvent(
-                    "PHONE_USB_AA",
-                    true,
-                    phoneName,
-                    isAoaMode ? "USB_AOA_ACTIVE" : "USB_AOA_CONNECTING"
-                );
+            boolean changed = !usbPhonePresent || !phoneName.equals(availableUsbPhoneName);
+            usbPhonePresent = true;
+            availableUsbPhoneName = phoneName;
+            if (changed) {
+                dispatchAvailablePhoneUpdate(true, phoneName);
             }
-
-            if (isPackageInstalled(OPEN_HEADUNIT_PKG)) {
-                // Hand off directly to Open Headunit (zero USB AOA race condition) strictly on Display 0
-                if (newlyConnected || isAoaMode) {
-                    triggerOpenHeadunitUsbSession(false);
-                }
-            } else if (isAoaMode) {
-                // If another external AAP receiver is installed, hand off live AAP on Display 0 ONLY
-                tryLaunchExternalAaReceiver(false);
-            } else if (lastAoaRequestedDeviceId != phoneDevice.getDeviceId()) {
-                lastAoaRequestedDeviceId = phoneDevice.getDeviceId();
-                requestUsbPermissionAndHandshake(phoneDevice);
+            if (userActivatedUsbAa && isAoaMode) {
+                dispatchUsbEvent("PHONE_USB_AA", true, phoneName, "USB_AOA_ACTIVE");
             }
-        } else if (isPhoneUsbConnected) {
-            isPhoneUsbConnected = false;
-            lastPhoneDeviceName = "";
-            cachedPreAoaPhoneName = "";
-            lastAoaRequestedDeviceId = -1;
-            dispatchUsbEvent("PHONE_USB_AA", false, "", "USB_AOA");
-        }
-    }
-
-    private void handleAttachedUsbDevice(UsbDevice device) {
-        if (isPhoneUsbDevice(device)) {
-            boolean isAoaMode = isAndroidOpenAccessoryMode(device);
-            isPhoneUsbConnected = true;
-            lastPhoneDeviceName = resolveConnectedPhoneName(device, isAoaMode);
-
-            dispatchUsbEvent(
-                "PHONE_USB_AA",
-                true,
-                lastPhoneDeviceName,
-                isAoaMode ? "USB_AOA_ACTIVE" : "USB_AOA_CONNECTING"
-            );
-
-            if (isPackageInstalled(OPEN_HEADUNIT_PKG)) {
-                triggerOpenHeadunitUsbSession(false);
-            } else if (isAoaMode) {
-                tryLaunchExternalAaReceiver(false);
-            } else {
-                lastAoaRequestedDeviceId = device.getDeviceId();
-                requestUsbPermissionAndHandshake(device);
+        } else {
+            if (usbPhonePresent) {
+                usbPhonePresent = false;
+                availableUsbPhoneName = "";
+                cachedPreAoaPhoneName = "";
+                dispatchAvailablePhoneUpdate(false, "");
             }
-            return;
-        }
-
-        if (isLaptopAdminBridge(device)) {
-            isLaptopUsbConnected = true;
-            lastLaptopDeviceName = buildDeviceLabel(device, "USB Laptop Admin Bridge");
-            dispatchUsbEvent("LAPTOP_ADMIN", true, lastLaptopDeviceName, "USB_HOST_BRIDGE");
+            if (userActivatedUsbAa) {
+                userActivatedUsbAa = false;
+                dispatchUsbEvent("PHONE_USB_AA", false, "", "USB_DISCONNECTED");
+            }
         }
     }
 
@@ -543,7 +530,6 @@ public class MainActivity extends BridgeActivity {
         }
         try {
             if (!usbManager.hasPermission(device)) {
-                // Android 14/15/16 requires an EXPLICIT Intent when using PendingIntent.FLAG_MUTABLE
                 Intent permIntent = new Intent(ACTION_USB_PERMISSION);
                 permIntent.setPackage(getPackageName());
                 int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
@@ -555,27 +541,20 @@ public class MainActivity extends BridgeActivity {
                 initiateAndroidAutoAoaHandshake(device);
             }
         } catch (Exception ignored) {
-            // Keep built-in Android Auto UI active even if USB host permission prompt is unavailable
+            // Keep UI active
         }
     }
 
-    /**
-     * Performs the complete Google Android Open Accessory (AOA v1/v2) USB handshake so the connected
-     * Android smartphone switches into genuine Android Auto USB Accessory mode (0x18D1:0x2D00/0x2D01).
-     */
     private void initiateAndroidAutoAoaHandshake(UsbDevice device) {
-        if (usbManager == null || device == null) {
+        if (usbManager == null || device == null || !userActivatedUsbAa) {
             return;
         }
         if (isAndroidOpenAccessoryMode(device)) {
             String label = resolveConnectedPhoneName(device, true);
-            lastPhoneDeviceName = label;
             dispatchUsbEvent("PHONE_USB_AA", true, label, "USB_AOA_ACTIVE");
-            mainHandler.post(() -> tryLaunchExternalAaReceiver(false));
             return;
         }
 
-        // Capture real phone name BEFORE AOA re-enumeration replaces USB strings with generic "Android"
         String preAoaLabel = resolveConnectedPhoneName(device, false);
         if (preAoaLabel != null && !preAoaLabel.isEmpty()) {
             cachedPreAoaPhoneName = preAoaLabel;
@@ -585,17 +564,13 @@ public class MainActivity extends BridgeActivity {
             UsbDeviceConnection conn = null;
             try {
                 conn = usbManager.openDevice(device);
-                if (conn == null) {
-                    return;
-                }
+                if (conn == null) return;
 
-                // Step 1: AOA GET_PROTOCOL (0x33 / 51)
                 byte[] buffer = new byte[2];
                 int len = conn.controlTransfer(0xC0, 51, 0, 0, buffer, buffer.length, 600);
                 int aoaVersion = len >= 2 ? ((buffer[1] & 0xFF) << 8) | (buffer[0] & 0xFF) : 0;
 
                 if (aoaVersion >= 1) {
-                    // Step 2: AOA SEND_STRING (0x34 / 52) with official Android Auto identification strings
                     sendAoaString(conn, 0, "Android");
                     sendAoaString(conn, 1, "Android Auto");
                     sendAoaString(conn, 2, "Android Auto");
@@ -603,23 +578,18 @@ public class MainActivity extends BridgeActivity {
                     sendAoaString(conn, 4, "https://play.google.com/store/apps/details?id=com.google.android.projection.gearhead");
                     sendAoaString(conn, 5, "ISHMIN-EV-001");
 
-                    // Step 3: AOA START (0x35 / 53) — switches smartphone into Android Auto USB Accessory mode
                     int startRes = conn.controlTransfer(0x40, 53, 0, 0, null, 0, 600);
                     String label = resolveConnectedPhoneName(device, false);
-                    lastPhoneDeviceName = label;
                     dispatchUsbEvent(
                         "PHONE_USB_AA",
                         true,
                         label,
                         startRes >= 0 ? ("USB_AOA_V" + aoaVersion) : "USB_AOA"
                     );
-
-                    // Re-scan after phone re-enumerates in AOA mode (0x18D1:0x2D00/0x2D01)
                     mainHandler.postDelayed(this::scanConnectedUsbDevices, 1500);
-                    mainHandler.postDelayed(this::scanConnectedUsbDevices, 3500);
                 }
             } catch (Exception ignored) {
-                // Fallback gracefully to built-in Android Auto UI
+                // ignore
             } finally {
                 if (conn != null) {
                     try {
@@ -638,97 +608,10 @@ public class MainActivity extends BridgeActivity {
     }
 
     private boolean isAndroidOpenAccessoryMode(UsbDevice device) {
-        if (device == null) {
-            return false;
-        }
+        if (device == null) return false;
         int vid = device.getVendorId();
         int pid = device.getProductId();
         return vid == AOA_VID_GOOGLE && pid >= AOA_PID_MIN && pid <= AOA_PID_MAX;
-    }
-
-    private boolean isPackageInstalled(String pkg) {
-        if (pkg == null || pkg.isEmpty()) {
-            return false;
-        }
-        try {
-            return getPackageManager().getLaunchIntentForPackage(pkg) != null;
-        } catch (Exception ignored) {
-            return false;
-        }
-    }
-
-    private String findInstalledExternalAaReceiver() {
-        for (String pkg : EXTERNAL_AA_RECEIVER_PACKAGES) {
-            if (isPackageInstalled(pkg)) {
-                return pkg;
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Sends an official automation command to Open Headunit's AutomationReceiver:
-     * Package: com.andrerinas.headunitrevived
-     * Receiver: com.andrerinas.openheadunit.automation.AutomationReceiver
-     * Action prefix: com.andrerinas.openheadunit.
-     */
-    private void sendOpenHeadunitCommand(String actionName, String extraKey, String extraValue) {
-        if (!isPackageInstalled(OPEN_HEADUNIT_PKG)) {
-            return;
-        }
-        try {
-            Intent cmd = new Intent(OPEN_HEADUNIT_ACTION_PREFIX + actionName);
-            cmd.setComponent(new ComponentName(OPEN_HEADUNIT_PKG, OPEN_HEADUNIT_AUTOMATION_RECEIVER));
-            if (extraKey != null && extraValue != null) {
-                cmd.putExtra(extraKey, extraValue);
-            }
-            sendBroadcast(cmd);
-        } catch (Exception ignored) {
-            // Ignore if Open Headunit receiver unavailable
-        }
-    }
-
-    private void triggerOpenHeadunitUsbSession(boolean force) {
-        if (!isPackageInstalled(OPEN_HEADUNIT_PKG)) {
-            return;
-        }
-        long now = System.currentTimeMillis();
-        if (!force && (now - lastExternalAaLaunchMs) < 10000L) {
-            return;
-        }
-        lastExternalAaLaunchMs = now;
-        // 1. Trigger Open Headunit USB check & connect via its official AutomationReceiver
-        sendOpenHeadunitCommand("ACTION_CHECK_USB", null, null);
-        sendOpenHeadunitCommand("ACTION_CONNECT", null, null);
-        // 2. Pin Open Headunit strictly to Display 0 (7" IVI) so Display 1 (7.9" Cluster) is untouched
-        try {
-            Intent launchIntent = getPackageManager().getLaunchIntentForPackage(OPEN_HEADUNIT_PKG);
-            if (launchIntent != null) {
-                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivityOnPrimaryDisplay(launchIntent);
-            }
-        } catch (Exception ignored) {
-            // AutomationReceiver still runs session in foreground
-        }
-    }
-
-    private void handleOpenHeadunitSessionState(String state, String transport, String reason) {
-        if (state == null || state.isEmpty()) {
-            return;
-        }
-        openHeadunitSessionState = state;
-        String safeTransport = transport != null ? transport.toUpperCase() : "USB";
-        if ("projecting".equals(state) || "connected".equals(state) || "connecting".equals(state)) {
-            String phoneLabel = !lastPhoneDeviceName.isEmpty()
-                ? lastPhoneDeviceName
-                : (!cachedPreAoaPhoneName.isEmpty() ? cachedPreAoaPhoneName : "Android Phone");
-            isPhoneUsbConnected = true;
-            dispatchUsbEvent("PHONE_USB_AA", true, phoneLabel, "OPEN_HEADUNIT_" + safeTransport + "_" + state.toUpperCase());
-        } else if ("disconnected".equals(state)) {
-            if (!isPhoneUsbConnected) {
-                dispatchUsbEvent("PHONE_USB_AA", false, "", "OPEN_HEADUNIT_DISCONNECTED");
-            }
-        }
     }
 
     private void startActivityOnPrimaryDisplay(Intent intent) {
@@ -741,48 +624,14 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    private boolean tryLaunchExternalAaReceiver(boolean force) {
-        String pkg = findInstalledExternalAaReceiver();
-        if (pkg == null) {
-            return false;
-        }
-        if (OPEN_HEADUNIT_PKG.equals(pkg)) {
-            triggerOpenHeadunitUsbSession(force);
-            return true;
-        }
-        long now = System.currentTimeMillis();
-        if (!force && (now - lastExternalAaLaunchMs) < 12000L) {
-            return false;
-        }
-        try {
-            Intent launchIntent = getPackageManager().getLaunchIntentForPackage(pkg);
-            if (launchIntent != null) {
-                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                // Strictly pin live Android Auto to Display 0 (7" IVI) so Display 1 (7.9" Cluster) is untouched
-                startActivityOnPrimaryDisplay(launchIntent);
-                lastExternalAaLaunchMs = now;
-                return true;
-            }
-        } catch (Exception ignored) {
-            // Stay inside built-in Android Auto UI
-        }
-        return false;
-    }
-
     private boolean isLaptopAdminBridge(UsbDevice device) {
-        if (device == null) {
-            return false;
-        }
+        if (device == null) return false;
         int vid = device.getVendorId();
-        // Genuine USB-to-Serial / Laptop Admin adapters only (FTDI, Silicon Labs CP210x, WCH CH340, Prolific)
         return vid == 0x0403 || vid == 0x10C4 || vid == 0x1A86 || vid == 0x067B;
     }
 
     private boolean isPhoneUsbDevice(UsbDevice device) {
-        if (device == null) {
-            return false;
-        }
-        // Never treat hubs, HID keyboards/mice/touchscreens, audio adapters, or USB flash drives as phones
+        if (device == null) return false;
         int devClass = device.getDeviceClass();
         if (devClass == UsbConstants.USB_CLASS_HUB
             || devClass == UsbConstants.USB_CLASS_HID
@@ -793,27 +642,11 @@ public class MainActivity extends BridgeActivity {
 
         int vid = device.getVendorId();
         if (isAndroidOpenAccessoryMode(device)
-            || vid == 0x18D1 // Google / Pixel / AOA
-            || vid == 0x04E8 // Samsung
-            || vid == 0x2A70 // OnePlus
-            || vid == 0x2717 // Xiaomi / Redmi / Poco
-            || vid == 0x22D9 // OPPO / Realme
-            || vid == 0x2D95 // Vivo / iQOO
-            || vid == 0x22B8 // Motorola
-            || vid == 0x0FCE // Sony
-            || vid == 0x12D1 // Huawei / Honor
-            || vid == 0x2970 // Nothing
-            || vid == 0x0B05 // ASUS
-            || vid == 0x1004 // LG
-            || vid == 0x0BB4 // HTC
-            || vid == 0x17EF // Lenovo
-            || vid == 0x2E04 // Nokia / HMD
-            || vid == 0x05C6 // Qualcomm Android
-            || vid == 0x0E8D // MediaTek Android
-            || vid == 0x1782 // Unisoc / Tecno / Infinix
-            || vid == 0x19D2 // ZTE
-            || vid == 0x05AC // Apple iPhone
-        ) {
+            || vid == 0x18D1 || vid == 0x04E8 || vid == 0x2A70 || vid == 0x2717
+            || vid == 0x22D9 || vid == 0x2D95 || vid == 0x22B8 || vid == 0x0FCE
+            || vid == 0x12D1 || vid == 0x2970 || vid == 0x0B05 || vid == 0x1004
+            || vid == 0x0BB4 || vid == 0x17EF || vid == 0x2E04 || vid == 0x05C6
+            || vid == 0x0E8D || vid == 0x1782 || vid == 0x19D2 || vid == 0x05AC) {
             return true;
         }
 
@@ -822,54 +655,29 @@ public class MainActivity extends BridgeActivity {
             int cls = intf.getInterfaceClass();
             int sub = intf.getInterfaceSubclass();
             int proto = intf.getInterfaceProtocol();
-            // MTP / PTP Still Image interface (standard Android File Transfer / PTP)
-            if (cls == UsbConstants.USB_CLASS_STILL_IMAGE) {
-                return true;
-            }
-            // Android ADB interface (0xFF / 0x42 / 0x01) or Android MTP Vendor-Specific (0xFF / 0xFF / 0x00)
-            if (cls == UsbConstants.USB_CLASS_VENDOR_SPEC && sub == 0x42 && proto == 0x01) {
-                return true;
-            }
-            if (cls == UsbConstants.USB_CLASS_VENDOR_SPEC && sub == 0xFF && proto == 0x00) {
-                return true;
-            }
+            if (cls == UsbConstants.USB_CLASS_STILL_IMAGE) return true;
+            if (cls == UsbConstants.USB_CLASS_VENDOR_SPEC && sub == 0x42 && proto == 0x01) return true;
+            if (cls == UsbConstants.USB_CLASS_VENDOR_SPEC && sub == 0xFF && proto == 0x00) return true;
         }
         return false;
     }
 
-    /**
-     * Resolves the real user-visible smartphone name:
-     * 1. Paired/connected Bluetooth phone name (e.g. "Nishant's Galaxy S24") if Bluetooth permission is granted.
-     * 2. Real USB Manufacturer + Product model (e.g. "Samsung SM-S918B", "OnePlus CPH2447").
-     * 3. Cached pre-AOA USB name (so AOA re-enumeration to 0x18D1:0x2D00 does not overwrite the real phone name).
-     * 4. USB Vendor ID -> OEM Brand name fallback.
-     */
     private String resolveConnectedPhoneName(UsbDevice device, boolean isAoaMode) {
         String btName = getConnectedBluetoothPhoneName();
         if (btName != null && !btName.isEmpty()) {
-            if (!isAoaMode) {
-                cachedPreAoaPhoneName = btName;
-            }
+            if (!isAoaMode) cachedPreAoaPhoneName = btName;
             return btName;
         }
-
         String usbLabel = buildMeaningfulUsbPhoneLabel(device);
         if (usbLabel != null && !usbLabel.isEmpty()) {
-            if (!isAoaMode) {
-                cachedPreAoaPhoneName = usbLabel;
-            }
+            if (!isAoaMode) cachedPreAoaPhoneName = usbLabel;
             return usbLabel;
         }
-
         if (cachedPreAoaPhoneName != null && !cachedPreAoaPhoneName.isEmpty()) {
             return cachedPreAoaPhoneName;
         }
-
         String vendorBrand = getUsbVendorBrand(device != null ? device.getVendorId() : 0);
-        if (!vendorBrand.isEmpty()) {
-            return vendorBrand + " Phone";
-        }
-        return "Android Phone";
+        return !vendorBrand.isEmpty() ? (vendorBrand + " Phone") : "Android Phone";
     }
 
     @SuppressLint("MissingPermission")
@@ -881,10 +689,7 @@ public class MainActivity extends BridgeActivity {
                 return "";
             }
             BluetoothManager btManager = (BluetoothManager) getSystemService(Context.BLUETOOTH_SERVICE);
-            if (btManager == null) {
-                return "";
-            }
-            // Prefer actively connected HFP / A2DP Bluetooth phone first
+            if (btManager == null) return "";
             int[] profiles = new int[] { BluetoothProfile.HEADSET, BluetoothProfile.A2DP };
             for (int profile : profiles) {
                 try {
@@ -897,10 +702,9 @@ public class MainActivity extends BridgeActivity {
                         }
                     }
                 } catch (Exception ignored) {
-                    // Profile unavailable
+                    // ignore
                 }
             }
-            // Fallback: check bonded phone-class Bluetooth device if only one phone is paired
             BluetoothAdapter adapter = btManager.getAdapter();
             if (adapter != null && adapter.isEnabled()) {
                 Set<BluetoothDevice> bonded = adapter.getBondedDevices();
@@ -909,26 +713,22 @@ public class MainActivity extends BridgeActivity {
                         if (dev != null
                             && dev.getBluetoothClass() != null
                             && dev.getBluetoothClass().getMajorDeviceClass() == BluetoothClass.Device.Major.PHONE
-                            && dev.getName() != null
-                            && !dev.getName().trim().isEmpty()) {
+                            && dev.getName() != null && !dev.getName().trim().isEmpty()) {
                             return dev.getName().trim();
                         }
                     }
                 }
             }
         } catch (Exception ignored) {
-            // Bluetooth unavailable or permission denied
+            // ignore
         }
         return "";
     }
 
     private String buildMeaningfulUsbPhoneLabel(UsbDevice device) {
-        if (device == null) {
-            return "";
-        }
+        if (device == null) return "";
         String manufacturer = device.getManufacturerName() != null ? device.getManufacturerName().trim() : "";
         String product = device.getProductName() != null ? device.getProductName().trim() : "";
-
         boolean prodUseful = !product.isEmpty() && !isGenericUsbName(product);
         boolean mfgUseful = !manufacturer.isEmpty() && !isGenericUsbName(manufacturer);
 
@@ -938,29 +738,17 @@ public class MainActivity extends BridgeActivity {
             }
             return product;
         }
-
         String vendorBrand = getUsbVendorBrand(device.getVendorId());
-        if (mfgUseful) {
-            return manufacturer + " Phone";
-        }
-        if (!vendorBrand.isEmpty() && !isAndroidOpenAccessoryMode(device)) {
-            return vendorBrand + " Phone";
-        }
+        if (mfgUseful) return manufacturer + " Phone";
+        if (!vendorBrand.isEmpty() && !isAndroidOpenAccessoryMode(device)) return vendorBrand + " Phone";
         return "";
     }
 
     private boolean isGenericUsbName(String raw) {
         String lower = raw.trim().toLowerCase();
-        return lower.isEmpty()
-            || lower.equals("android")
-            || lower.equals("android accessory")
-            || lower.equals("android auto")
-            || lower.equals("usb device")
-            || lower.equals("smartphone")
-            || lower.equals("mtp")
-            || lower.equals("adb interface")
-            || lower.equals("google")
-            || lower.equals("qualcomm");
+        return lower.isEmpty() || lower.equals("android") || lower.equals("android accessory")
+            || lower.equals("android auto") || lower.equals("usb device") || lower.equals("smartphone")
+            || lower.equals("mtp") || lower.equals("adb interface") || lower.equals("google") || lower.equals("qualcomm");
     }
 
     private String getUsbVendorBrand(int vid) {
@@ -999,46 +787,86 @@ public class MainActivity extends BridgeActivity {
         return fallback;
     }
 
-    private void dispatchUsbEvent(String type, boolean connected, String deviceName, String protocol) {
+    private void dispatchJsEvent(String eventName, JSONObject payload) {
         mainHandler.post(() -> {
-            if (getBridge() == null) {
-                return;
-            }
-            WebView webView = getBridge().getWebView();
-            if (webView == null) {
-                return;
-            }
+            if (getBridge() == null || getBridge().getWebView() == null) return;
             try {
-                JSONObject payload = new JSONObject();
-                payload.put("type", type);
-                payload.put("connected", connected);
-                payload.put("deviceName", deviceName != null ? deviceName : "");
-                payload.put("protocol", protocol != null ? protocol : "USB");
-                String js = "window.dispatchEvent(new CustomEvent('ishmin-usb-event', { detail: "
+                String js = "window.dispatchEvent(new CustomEvent('" + eventName + "', { detail: "
                     + payload.toString() + " }));";
-                webView.evaluateJavascript(js, null);
+                getBridge().getWebView().evaluateJavascript(js, null);
             } catch (Exception ignored) {
-                // Ignore if WebView not yet initialized
+                // ignore
             }
         });
     }
 
+    private void dispatchUsbEvent(String type, boolean connected, String deviceName, String protocol) {
+        try {
+            JSONObject payload = new JSONObject();
+            payload.put("type", type);
+            payload.put("connected", connected);
+            payload.put("deviceName", deviceName != null ? deviceName : "");
+            payload.put("protocol", protocol != null ? protocol : "WIRELESS");
+            dispatchJsEvent("ishmin-usb-event", payload);
+        } catch (Exception ignored) {
+            // ignore
+        }
+    }
+
+    private void dispatchAvailablePhoneUpdate(boolean available, String usbPhoneName) {
+        try {
+            JSONObject payload = new JSONObject();
+            payload.put("usbAvailable", available);
+            payload.put("usbPhoneName", usbPhoneName != null ? usbPhoneName : "");
+            dispatchJsEvent("ishmin-available-devices", payload);
+        } catch (Exception ignored) {
+            // ignore
+        }
+    }
+
+    private void dispatchPhoneSessionDetail(
+        boolean connected,
+        String stage,
+        String phoneName,
+        String phoneMac,
+        String transport,
+        String detail
+    ) {
+        try {
+            JSONObject payload = new JSONObject();
+            payload.put("connected", connected);
+            payload.put("stage", stage);
+            payload.put("phoneName", phoneName != null ? phoneName : "");
+            payload.put("phoneMac", phoneMac != null ? phoneMac : "");
+            payload.put("transport", transport != null ? transport : "");
+            payload.put("detail", detail != null ? detail : "");
+            dispatchJsEvent("ishmin-aa-session", payload);
+        } catch (Exception ignored) {
+            // ignore
+        }
+    }
+
+    private void dispatchPhoneCallEvent(String callState, String phoneNumber, String phoneName) {
+        try {
+            JSONObject payload = new JSONObject();
+            payload.put("callState", callState != null ? callState : "IDLE");
+            payload.put("phoneNumber", phoneNumber != null ? phoneNumber : "");
+            payload.put("phoneName", phoneName != null ? phoneName : "");
+            dispatchJsEvent("ishmin-call-event", payload);
+        } catch (Exception ignored) {
+            // ignore
+        }
+    }
+
     private void dispatchDisplayStatusEvent() {
-        mainHandler.post(() -> {
-            if (getBridge() == null || getBridge().getWebView() == null) {
-                return;
-            }
-            try {
-                JSONObject payload = new JSONObject();
-                payload.put("hasSecondaryDisplay", hasSecondaryDisplay);
-                payload.put("clusterReady", isSecondaryClusterReady);
-                String js = "window.dispatchEvent(new CustomEvent('ishmin-display-event', { detail: "
-                    + payload.toString() + " }));";
-                getBridge().getWebView().evaluateJavascript(js, null);
-            } catch (Exception ignored) {
-                // Ignore if WebView not ready
-            }
-        });
+        try {
+            JSONObject payload = new JSONObject();
+            payload.put("hasSecondaryDisplay", hasSecondaryDisplay);
+            payload.put("clusterReady", isSecondaryClusterReady);
+            dispatchJsEvent("ishmin-display-event", payload);
+        } catch (Exception ignored) {
+            // ignore
+        }
     }
 
     private void enableImmersiveMode() {
@@ -1053,25 +881,15 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    /**
-     * Locates the secondary 7.9" Micro-HDMI Cluster display.
-     * Checks DISPLAY_CATEGORY_PRESENTATION first, then falls back to any active non-default display
-     * so Raspberry Pi 4B + emteria.OS Micro-HDMI screens bind reliably even without FLAG_PRESENTATION.
-     */
     private Display findSecondaryClusterDisplay() {
-        if (displayManager == null) {
-            return null;
-        }
+        if (displayManager == null) return null;
         Display[] presentationDisplays =
             displayManager.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION);
         if (presentationDisplays != null && presentationDisplays.length > 0) {
             for (Display d : presentationDisplays) {
-                if (d != null && d.getDisplayId() != Display.DEFAULT_DISPLAY) {
-                    return d;
-                }
+                if (d != null && d.getDisplayId() != Display.DEFAULT_DISPLAY) return d;
             }
         }
-
         Display[] allDisplays = displayManager.getDisplays();
         if (allDisplays != null) {
             for (Display d : allDisplays) {
@@ -1084,9 +902,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void attachSecondaryClusterIfPresent() {
-        if (displayManager == null || isFinishing() || isDestroyed()) {
-            return;
-        }
+        if (displayManager == null || isFinishing() || isDestroyed()) return;
         Display targetDisplay = findSecondaryClusterDisplay();
         if (targetDisplay == null) {
             hasSecondaryDisplay = false;
@@ -1095,16 +911,13 @@ public class MainActivity extends BridgeActivity {
             dispatchDisplayStatusEvent();
             return;
         }
-
         hasSecondaryDisplay = true;
-
         if (clusterPresentation != null
             && clusterPresentation.isShowing()
             && clusterPresentation.getDisplay().getDisplayId() == targetDisplay.getDisplayId()) {
             dispatchDisplayStatusEvent();
             return;
         }
-
         dismissClusterPresentation();
         isSecondaryClusterReady = false;
         try {
@@ -1114,6 +927,9 @@ public class MainActivity extends BridgeActivity {
                 getBridge(),
                 () -> {
                     isSecondaryClusterReady = true;
+                    if (lastClusterSyncPayload != null && clusterPresentation != null) {
+                        clusterPresentation.applyClusterSync(lastClusterSyncPayload);
+                    }
                     dispatchDisplayStatusEvent();
                 }
             );
@@ -1132,7 +948,7 @@ public class MainActivity extends BridgeActivity {
             try {
                 clusterPresentation.dismiss();
             } catch (Exception ignored) {
-                // Ignore if already detached
+                // ignore
             }
             clusterPresentation = null;
         }

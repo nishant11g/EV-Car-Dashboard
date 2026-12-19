@@ -8,6 +8,17 @@ export type Gear = 'P' | 'R' | 'N' | 'D';
 export type DriveMode = 'ECO' | 'NORMAL' | 'SPORT';
 export type RegenLevel = 0 | 1 | 2 | 3;
 
+export type CockpitClusterTheme = 'Main' | 'Horizon' | 'Glass' | 'Sprint' | 'Rangoli';
+export type ClusterNavLayout = 'Standard' | 'Nav split' | 'Nav full';
+
+export const COCKPIT_CLUSTER_THEMES: ReadonlyArray<{ id: CockpitClusterTheme; label: string }> = [
+  { id: 'Main', label: 'Lime Pulse' },
+  { id: 'Horizon', label: 'Horizon' },
+  { id: 'Glass', label: 'Glass' },
+  { id: 'Sprint', label: 'Sprint' },
+  { id: 'Rangoli', label: 'Rangoli' },
+];
+
 export interface TelltaleState {
   ready: boolean;               // Green READY symbol
   hvFault: boolean;            // Red Vehicle with '!' - High Voltage critical fault
@@ -24,6 +35,7 @@ export interface TelltaleState {
   seatbeltReminder: boolean;   // Flashing red occupant with belt (>0 km/h)
   leftIndicator: boolean;      // Flashing green arrow (1.5 Hz)
   rightIndicator: boolean;     // Flashing green arrow (1.5 Hz)
+  lowBeam: boolean;            // Solid Green low-beam headlights (triggers Dark theme when ON)
   highBeam: boolean;           // Solid Blue headlamp
   positionLamps: boolean;      // Solid Green dual sidelights
   fogLamps: boolean;           // Green/Amber fog lamp symbol
@@ -51,7 +63,7 @@ export interface BmsData {
   chargeTimeRemainingMin: number;
 }
 
-export type StreamingMusicApp = 'Spotify' | 'YT Music' | 'Amazon Music' | 'Gaana';
+export type StreamingMusicApp = 'YouTube Music' | 'Amazon Music' | 'JioSaavn' | 'Spotify';
 
 export interface FmStation {
   freqMhz: string;

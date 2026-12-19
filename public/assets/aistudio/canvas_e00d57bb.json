@@ -1,0 +1,112 @@
+{
+ "v": 3,
+ "attachments": {},
+ "boards": {
+  "Glass.dc.html": {
+   "h": 480,
+   "title": "3 \u00b7 Glass (soft cards)",
+   "w": 1280,
+   "x": 0,
+   "y": 1200
+  },
+  "Horizon.dc.html": {
+   "h": 480,
+   "title": "2 \u00b7 Horizon (flat bars)",
+   "w": 1280,
+   "x": 0,
+   "y": 600
+  },
+  "Main.dc.html": {
+   "h": 480,
+   "title": "1 \u00b7 Lime Pulse (twin rings)",
+   "w": 1280,
+   "x": 0,
+   "y": 0
+  },
+  "Rangoli.dc.html": {
+   "h": 480,
+   "title": "5 \u00b7 Rangoli (dot mandala)",
+   "w": 1280,
+   "x": 0,
+   "y": 2400
+  },
+  "Sprint.dc.html": {
+   "h": 480,
+   "title": "4 \u00b7 Sprint (sport segments)",
+   "w": 1280,
+   "x": 0,
+   "y": 1800
+  },
+  "TellTales.dc.html": {
+   "x": 1360,
+   "y": 620,
+   "w": 1232,
+   "h": 48,
+   "title": "Shared \u00b7 tell-tale bar (used by all 5)"
+  },
+  "BatteryInfo.dc.html": {
+   "x": 1360,
+   "y": 800,
+   "w": 400,
+   "h": 318,
+   "title": "Shared \u00b7 Battery info panel (centre)"
+  },
+  "NavMap.dc.html": {
+   "x": 1360,
+   "y": 1240,
+   "w": 424,
+   "h": 406,
+   "title": "Shared \u00b7 navigation map"
+  },
+  "NavFull.dc.html": {
+   "x": 1360,
+   "y": 1800,
+   "w": 1232,
+   "h": 406,
+   "title": "Shared \u00b7 full-screen navigation + bottom bar"
+  }
+ },
+ "createdOnFiles": {
+  "at": "2026-12-18T13:25:00Z",
+  "v": 1
+ },
+ "designSystems": [],
+ "launch": {
+  "view": "canvas"
+ },
+ "noteOrder": [
+  "title",
+  "howto"
+ ],
+ "notes": {
+  "howto": {
+   "fill": "green",
+   "size": 24,
+   "text": "Every template has a Tweaks panel that stands in for the outside controller (steering buttons / rotary knob):\n\n\u2022 Dark mode on/off\n\u2022 Centre console: Battery / Energy / Media\n\u2022 Gear P N D R, speed, battery %\n\u2022 Indicator Off / Left / Right / Hazard, high beam, seatbelt\n\u2022 Bulb check: lights every tell-tale at once\n\u2022 Layout: Standard / Nav split (map in centre, SoC left, SoH right) / Nav full (full-screen map + bottom bar)\n\nTell-tale bar (top, shared): left/right indicators, low beam, high beam, parking lights, front fog, seatbelt, parking brake, airbag, ABS, battery fault, low SoC, EV system warning, READY.\n\nEdit the two shared pieces on the right once and all 5 templates update.",
+   "w": 380,
+   "x": 1360,
+   "y": 0
+  },
+  "title": {
+   "kind": "title1",
+   "maxW": 1280,
+   "text": "Ishmin EV cockpit \u00b7 7.9\" cluster \u00b7 5 templates",
+   "w": 240,
+   "x": 0,
+   "y": -300
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Horizon.dc.html",
+  "Glass.dc.html",
+  "Sprint.dc.html",
+  "Rangoli.dc.html",
+  "TellTales.dc.html",
+  "BatteryInfo.dc.html",
+  "NavMap.dc.html",
+  "NavFull.dc.html"
+ ],
+ "pages": [],
+ "title": "Ishmin EV cockpit templates"
+}
