@@ -157,12 +157,8 @@ public class MainActivity extends BridgeActivity {
     @SuppressLint("AddJavascriptInterface")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        // Apply 180-degree reverse landscape immediately before first frame renders on the 7" DSI screen
-        try {
-            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE);
-        } catch (Exception ignored) {
-            // Ignore if orientation lock unsupported
-        }
+        // Apply persisted Raspberry Pi 4B screen rotation (0° landscape or 180° reverseLandscape) before first frame
+        applyActivityOrientationForDegrees(EmteriaBootProvisioner.getSavedScreenRotationDeg(this));
 
         super.onCreate(savedInstanceState);
 
@@ -575,6 +571,78 @@ public class MainActivity extends BridgeActivity {
         public void openNotificationAccessSettings() {
             mainHandler.post(() -> WhatsAppBridgeService.openNotificationAccessSettings(MainActivity.this));
         }
+
+        // --- Raspberry Pi 4B Screen Rotation (0° / 180°), Instant Power-On & Safe Shutdown ---
+
+        @JavascriptInterface
+        public String getRpiDeviceConfigJson() {
+            return buildRpiDeviceConfigJson();
+        }
+
+        @JavascriptInterface
+        public boolean setRpiScreenRotation(int degrees) {
+            final int normalized = (degrees == 180) ? 180 : 0;
+            mainHandler.post(() -> applyActivityOrientationForDegrees(normalized));
+            EmteriaBootProvisioner.setScreenRotationDeg(
+                MainActivity.this,
+                normalized,
+                () -> mainHandler.post(MainActivity.this::dispatchRpiDeviceConfigEvent)
+            );
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean reapplyInstantPowerOnConfig() {
+            EmteriaBootProvisioner.ensureInstantAutoLaunchOnPowerOn(
+                MainActivity.this,
+                () -> mainHandler.post(MainActivity.this::dispatchRpiDeviceConfigEvent)
+            );
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean shutdownRaspberryPiDevice() {
+            EmteriaBootProvisioner.shutdownDevice(MainActivity.this, () -> mainHandler.post(() -> {
+                try {
+                    Intent shutdownIntent = new Intent("com.android.internal.intent.action.REQUEST_SHUTDOWN");
+                    shutdownIntent.putExtra("android.intent.extra.KEY_CONFIRM", false);
+                    shutdownIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(shutdownIntent);
+                } catch (Exception ignored) {
+                    // Non-root/non-system device fallback handled gracefully
+                }
+            }));
+            return true;
+        }
+    }
+
+    private void applyActivityOrientationForDegrees(int degrees) {
+        try {
+            int targetOrientation = (degrees == 180)
+                ? ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+                : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;
+            setRequestedOrientation(targetOrientation);
+        } catch (Exception ignored) {
+            // Ignore if orientation lock unsupported
+        }
+    }
+
+    private String buildRpiDeviceConfigJson() {
+        try {
+            JSONObject obj = new JSONObject();
+            obj.put("isRaspberryPiAndroid", true);
+            obj.put("rotationDeg", EmteriaBootProvisioner.getSavedScreenRotationDeg(this));
+            obj.put("autoLaunchOnPowerOn", true);
+            obj.put("deviceModel", Build.MODEL != null ? Build.MODEL : "Raspberry Pi 4B");
+            obj.put("androidVersion", Build.VERSION.RELEASE != null ? Build.VERSION.RELEASE : "16");
+            return obj.toString();
+        } catch (Exception e) {
+            return "{\"isRaspberryPiAndroid\":true,\"rotationDeg\":0,\"autoLaunchOnPowerOn\":true}";
+        }
+    }
+
+    private void dispatchRpiDeviceConfigEvent() {
+        dispatchRawJsonEvent("ishmin-rpi-device-config", buildRpiDeviceConfigJson());
     }
 
     @Override

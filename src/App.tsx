@@ -25,9 +25,10 @@ import { CircuitLayoutScreen } from './components/ivi/CircuitLayoutScreen';
 import { DualDisplayCockpit } from './components/dual/DualDisplayCockpit';
 import { VehicleControlBar } from './components/common/VehicleControlBar';
 import { BootSplashOverlay } from './components/common/BootSplashOverlay';
-import { Flame, Laptop, Cloud, FileCode, X } from 'lucide-react';
+import { Flame, Laptop, Cloud, FileCode, X, Power, Zap } from 'lucide-react';
 import { useTheme } from './context/ThemeContext';
 import { AaAppId } from './types/telemetry';
+import { devicePowerService, RpiDeviceState } from './services/devicePowerService';
 
 type UserIviScreen = 'dashboard' | 'navigation' | 'telemetry' | 'settings' | 'camera' | 'projection';
 type AdminToolScreen = 'none' | 'clouddb' | 'circuit';
@@ -82,6 +83,10 @@ declare global {
       declineWhatsAppCall?: (callId: string) => boolean;
       isNotificationAccessEnabled?: () => boolean;
       openNotificationAccessSettings?: () => void;
+      getRpiDeviceConfigJson?: () => string;
+      setRpiScreenRotation?: (degrees: number) => boolean;
+      reapplyInstantPowerOnConfig?: () => boolean;
+      shutdownRaspberryPiDevice?: () => boolean;
     };
     IshminClusterBridge?: {
       notifyClusterReady: () => void;
@@ -137,13 +142,26 @@ export default function App() {
 
   // Re-render on telemetry updates
   const [, setTick] = useState<number>(0);
+  const [rpiDevice, setRpiDevice] = useState<RpiDeviceState>(() => devicePowerService.getState());
+  const [bootCycleKey, setBootCycleKey] = useState<number>(0);
 
   useEffect(() => {
     const unsubscribe = telemetryService.subscribe(() => {
       setTick((prev) => prev + 1);
     });
+    const unsubscribePower = devicePowerService.subscribe(() => {
+      setRpiDevice(devicePowerService.getState());
+    });
+    const handlePowerRestored = () => {
+      setIviScreen('dashboard');
+      setBootCycleKey((prev) => prev + 1);
+      setShowBootSplash(true);
+    };
+    window.addEventListener('ishmin-power-restored', handlePowerRestored);
     return () => {
       unsubscribe();
+      unsubscribePower();
+      window.removeEventListener('ishmin-power-restored', handlePowerRestored);
     };
   }, []);
 
@@ -549,11 +567,57 @@ export default function App() {
       }`}
     >
       {/* Fiery Run Boot Overlay (v0.3 — auto-dismisses when IVI & Cluster finish loading) */}
-      {showBootSplash && (
+      {showBootSplash && rpiDevice.powerState === 'RUNNING' && (
         <BootSplashOverlay
+          key={bootCycleKey}
           isReady={isBootReady}
           onComplete={() => setShowBootSplash(false)}
         />
+      )}
+
+      {/* Raspberry Pi 4B Clean Shutdown & Powered-Off Overlay */}
+      {rpiDevice.powerState !== 'RUNNING' && (
+        <div className="fixed inset-0 z-[10000] bg-black text-white flex flex-col items-center justify-center p-6 text-center select-none">
+          {rpiDevice.powerState === 'SHUTTING_DOWN' ? (
+            <div className="flex flex-col items-center gap-4 max-w-md">
+              <div className="w-16 h-16 rounded-full border-2 border-rose-500/80 bg-rose-950/50 flex items-center justify-center animate-pulse">
+                <Power className="w-8 h-8 text-rose-400" />
+              </div>
+              <div className="font-gauge text-lg font-bold tracking-wider text-white">
+                SHUTTING DOWN RASPBERRY PI 4B
+              </div>
+              <p className="text-xs font-mono-telemetry text-slate-400 leading-relaxed">
+                Syncing microSD storage and locking HOME Kiosk auto-launch. System will power on and
+                launch Ishmin EV Cockpit instantly as soon as 5V power returns.
+              </p>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center gap-5 max-w-md">
+              <div className="w-16 h-16 rounded-full border border-slate-800 bg-slate-950 flex items-center justify-center">
+                <Power className="w-7 h-7 text-slate-600" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="font-gauge text-base font-bold tracking-widest text-slate-400">
+                  DEVICE POWERED OFF
+                </div>
+                <p className="text-xs font-mono-telemetry text-slate-500 leading-relaxed">
+                  Raspberry Pi 4B is safely halted. Restore 5V ignition power to boot and launch
+                  Ishmin EV Cockpit instantly.
+                </p>
+              </div>
+              {!isNativeAndroid && (
+                <button
+                  type="button"
+                  onClick={() => devicePowerService.simulatePowerRestored()}
+                  className="mt-2 min-h-[46px] px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 border border-emerald-300/60 text-white font-gauge text-xs font-bold tracking-wider flex items-center gap-2 shadow-lg transition-all"
+                >
+                  <Zap className="w-4 h-4" />
+                  <span>RESTORE 5V POWER · INSTANT BOOT</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       )}
 
       {/* USB LAPTOP ADMIN CONSOLE BAR — Visible ONLY when a Laptop is connected via USB */}
@@ -687,6 +751,8 @@ export default function App() {
             onToggleDriveMode={handleToggleDriveMode}
             onRecoverIvi={() => telemetryService.toggleIviCrash()}
             iviContent={renderIviScreen()}
+            iviRotationDeg={rpiDevice.rotationDeg}
+            onResetIviRotation={() => devicePowerService.setScreenRotation(0)}
             iviModeLabel={
               iviScreen === 'projection'
                 ? 'ANDROID AUTO / CARPLAY · FULL IVI'

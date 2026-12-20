@@ -75,6 +75,8 @@ interface DualDisplayCockpitProps {
   onRecoverIvi: () => void;
   iviContent?: React.ReactNode;
   iviModeLabel?: string;
+  iviRotationDeg?: 0 | 180;
+  onResetIviRotation?: () => void;
 }
 
 export const DualDisplayCockpit: React.FC<DualDisplayCockpitProps> = ({
@@ -125,6 +127,8 @@ export const DualDisplayCockpit: React.FC<DualDisplayCockpitProps> = ({
   onRecoverIvi,
   iviContent,
   iviModeLabel,
+  iviRotationDeg = 0,
+  onResetIviRotation,
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
@@ -200,12 +204,27 @@ export const DualDisplayCockpit: React.FC<DualDisplayCockpitProps> = ({
               IVI · 7.0&quot; TOUCH (DSI RIBBON)
             </strong>
           </div>
-          <span className="font-mono-telemetry text-sky-600">
-            {iviModeLabel || `10% | ${rightPaneAlwaysVisible ? '80%' : '90%'} | 10% · emteria.OS`}
-          </span>
+          <div className="flex items-center gap-2">
+            {iviRotationDeg === 180 && onResetIviRotation && (
+              <button
+                type="button"
+                onClick={onResetIviRotation}
+                className="px-2 py-0.5 rounded bg-[#a6e62e] text-slate-950 font-gauge font-bold text-[9px] hover:opacity-90"
+              >
+                180° ROTATED · RESET 0°
+              </button>
+            )}
+            <span className="font-mono-telemetry text-sky-600">
+              {iviModeLabel || `10% | ${rightPaneAlwaysVisible ? '80%' : '90%'} | 10% · emteria.OS`}
+            </span>
+          </div>
         </div>
 
-        <div className="w-full h-[450px] relative overflow-hidden">
+        <div
+          className={`w-full h-[450px] relative overflow-hidden transition-transform duration-300 ${
+            iviRotationDeg === 180 ? 'rotate-180' : ''
+          }`}
+        >
           {iviContent ?? (
             <IviDashboard
               bms={bms}
