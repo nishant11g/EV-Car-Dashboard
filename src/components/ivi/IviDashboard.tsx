@@ -24,11 +24,12 @@ import {
   ClusterNavLayout,
   TelemetrySnapshot,
 } from '../../types/telemetry';
-import { INDIAN_FM_STATIONS } from '../../services/telemetrySimulator';
+import { INDIAN_FM_STATIONS, telemetryService } from '../../services/telemetrySimulator';
 import { useTheme } from '../../context/ThemeContext';
 import { SettingsScreen } from './SettingsScreen';
 import { TelemetryScreen } from './TelemetryScreen';
 import { PhoneDirectoryPanel } from './PhoneDirectoryPanel';
+import { BatterySwapHub } from './BatterySwapHub';
 import {
   Navigation,
   Battery,
@@ -74,7 +75,8 @@ export type CenterFocusItem =
   | 'battery'
   | 'temp'
   | 'telemetry'
-  | 'settings';
+  | 'settings'
+  | 'swap';
 
 interface IviDashboardProps {
   bms: BmsData;
@@ -186,6 +188,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
   const isLight = theme === 'light';
 
   const [centerFocus, setCenterFocus] = useState<CenterFocusItem>('home');
+  const [swapInitialTab, setSwapInitialTab] = useState<'swap' | 'range_ext'>('swap');
   const [rightPaneOpen, setRightPaneOpen] = useState<boolean>(false);
   const [fullScreenItem, setFullScreenItem] = useState<'none' | 'battery' | 'fm' | 'phone' | 'temp'>('none');
   const [now, setNow] = useState<Date>(() => new Date());
@@ -638,7 +641,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
 
   // ==================== REUSABLE 10% RIGHT PANE CONTENT (ICONS OR NUMBERS ONLY) ====================
   const renderRightPaneTiles = () => (
-    <div className="w-full h-full flex flex-col gap-2 min-h-0">
+    <div className="w-full h-full flex flex-col gap-1.5 min-h-0">
       {/* 1. Battery Pack A % */}
       <button
         type="button"
@@ -648,25 +651,42 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
           centerFocus === 'battery' ? tileActive : tileBase
         }`}
       >
-        <span className="text-[11px] font-gauge font-bold opacity-75">A</span>
-        <span className="font-gauge text-lg font-bold tabular-nums leading-none text-emerald-500">
+        <span className="text-[10px] font-gauge font-bold opacity-75 leading-none">A</span>
+        <span className="font-gauge text-base font-bold tabular-nums leading-none text-emerald-500">
           {Math.round(bms.packASoc)}%
         </span>
       </button>
 
-      {/* 2. Battery Pack B % */}
+      {/* 2. Battery Pack B % (Dual-Battery Mode) or + ADD (Single-Battery Mode) */}
       <button
         type="button"
-        onClick={() => selectCenterItem('battery')}
-        title="Battery Pack B Details"
+        onClick={() => {
+          if (bms.batteryBInstalled) {
+            selectCenterItem('battery');
+          } else {
+            setSwapInitialTab('range_ext');
+            selectCenterItem('swap');
+          }
+        }}
+        title={
+          bms.batteryBInstalled
+            ? 'Battery Pack B Details'
+            : 'Single-Battery Mode — Tap to Add Battery B (Range Extension)'
+        }
         className={`flex-1 rounded-2xl border flex flex-col items-center justify-center gap-0.5 transition-all min-h-0 ${
           centerFocus === 'battery' ? tileActive : tileBase
         }`}
       >
-        <span className="text-[11px] font-gauge font-bold opacity-75">B</span>
-        <span className="font-gauge text-lg font-bold tabular-nums leading-none text-cyan-500">
-          {Math.round(bms.packBSoc)}%
-        </span>
+        <span className="text-[10px] font-gauge font-bold opacity-75 leading-none">B</span>
+        {bms.batteryBInstalled ? (
+          <span className="font-gauge text-base font-bold tabular-nums leading-none text-cyan-500">
+            {Math.round(bms.packBSoc)}%
+          </span>
+        ) : (
+          <span className="font-gauge text-[10px] font-bold leading-none text-sky-500">
+            + ADD
+          </span>
+        )}
       </button>
 
       {/* 3. Temperature: Motor & Battery A/B numbers */}
@@ -674,20 +694,84 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
         type="button"
         onClick={() => selectCenterItem('temp')}
         title="Motor & Battery A/B Temperatures"
-        className={`flex-[1.2] rounded-2xl border flex flex-col items-center justify-center gap-1 px-1 transition-all min-h-0 ${
+        className={`flex-[1.15] rounded-2xl border flex flex-col items-center justify-center gap-0.5 px-1 transition-all min-h-0 ${
           centerFocus === 'temp' ? tileActive : tileBase
         }`}
       >
-        <Thermometer className="w-4 h-4 text-amber-500 shrink-0" />
-        <span className="font-gauge text-sm font-bold tabular-nums leading-none">
+        <Thermometer className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+        <span className="font-gauge text-xs font-bold tabular-nums leading-none">
           {motorTelemetry.motorTempC}°
         </span>
-        <span className="font-mono-telemetry text-[10px] font-bold tabular-nums leading-none opacity-80">
+        <span className="font-mono-telemetry text-[9px] font-bold tabular-nums leading-none opacity-80">
           {bms.packATempC}°/{bms.packBTempC}°
         </span>
       </button>
 
-      {/* 4. Settings (Icon Only) */}
+      {/* 4. Quick Access: Port Nav (Project Navigation onto Cluster Center Card) */}
+      <button
+        type="button"
+        onClick={onToggleClusterMaps}
+        title={
+          clusterNavLayout === 'Nav split'
+            ? 'Stop projecting Navigation on Cluster Center Card'
+            : 'Port Nav — Project Navigation onto Cluster Center Card'
+        }
+        aria-label="Port Nav to Cluster Center Card"
+        className={`flex-1 rounded-2xl border flex flex-col items-center justify-center gap-0.5 transition-all min-h-0 ${
+          clusterNavLayout === 'Nav split'
+            ? isLight
+              ? 'bg-[#a6e62e] border-black text-slate-950 shadow-sm'
+              : 'bg-[#b8f23c] border-white text-slate-950 shadow-sm'
+            : tileBase
+        }`}
+      >
+        <MapPin
+          className={`w-4 h-4 shrink-0 ${
+            clusterNavLayout === 'Nav split'
+              ? 'text-slate-950'
+              : isLight
+              ? 'text-sky-600'
+              : 'text-cyan-400'
+          }`}
+        />
+        <span className="text-[9px] font-gauge font-bold leading-none tracking-tight">
+          PORT NAV
+        </span>
+      </button>
+
+      {/* 5. Quick Access: Maximize (Expand Cluster Center Card to Full Extended Navigation) */}
+      <button
+        type="button"
+        onClick={onToggleClusterNavFull}
+        title={
+          clusterNavLayout === 'Nav full'
+            ? 'Exit Full Extended Navigation on Cluster'
+            : 'Maximize Cluster Center Card to Full Screen'
+        }
+        aria-label="Maximize Cluster Navigation to Full Screen"
+        className={`flex-1 rounded-2xl border flex flex-col items-center justify-center gap-0.5 transition-all min-h-0 ${
+          clusterNavLayout === 'Nav full'
+            ? isLight
+              ? 'bg-[#a6e62e] border-black text-slate-950 shadow-sm'
+              : 'bg-[#b8f23c] border-white text-slate-950 shadow-sm'
+            : tileBase
+        }`}
+      >
+        <Maximize2
+          className={`w-4 h-4 shrink-0 ${
+            clusterNavLayout === 'Nav full'
+              ? 'text-slate-950'
+              : isLight
+              ? 'text-sky-600'
+              : 'text-cyan-400'
+          }`}
+        />
+        <span className="text-[9px] font-gauge font-bold leading-none tracking-tight">
+          MAXIMIZE
+        </span>
+      </button>
+
+      {/* 6. Settings (Icon Only) */}
       <button
         type="button"
         onClick={() => selectCenterItem('settings')}
@@ -698,7 +782,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
         }`}
       >
         <Settings
-          className={`w-6 h-6 ${
+          className={`w-5 h-5 ${
             centerFocus === 'settings'
               ? isLight
                 ? 'text-sky-600'
@@ -717,8 +801,9 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
         isLight ? 'bg-[#ecebe6] text-slate-900' : 'bg-[#070b14] text-white'
       }`}
     >
-      {/* ==================== LEFT PANE (10% WIDTH, ALWAYS VISIBLE, ICONS / NUMBERS ONLY) ==================== */}
-      <aside className="w-[10%] min-w-[66px] max-w-[100px] shrink-0 flex flex-col gap-2 min-h-0 z-20">
+      {/* ==================== LEFT PANE (10% WIDTH, COVERED WHEN SWAP HUB IS OPEN) ==================== */}
+      {centerFocus !== 'swap' && (
+        <aside className="w-[10%] min-w-[66px] max-w-[100px] shrink-0 flex flex-col gap-2 min-h-0 z-20">
         {/* 1. NAV Button (Icon Only) */}
         <button
           type="button"
@@ -809,8 +894,9 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
           />
         </button>
       </aside>
+      )}
 
-      {/* ==================== CENTER COLUMN (80% PINNED / 90% SLIDE-IN): TOP BAR | CENTER CONSOLE | BOTTOM BAR ==================== */}
+      {/* ==================== CENTER COLUMN (COVERS LEFT + CENTER WHEN SWAP HUB OPEN) ==================== */}
       <div className="flex-1 min-w-0 flex flex-col gap-2 min-h-0 relative">
         {/* TOP BAR (ALWAYS VISIBLE): Volume + Slider - Mute | Dark/Light Icon | Live Time & Date */}
         <header
@@ -926,13 +1012,16 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
         {/* CENTER CONSOLE VIEWPORT */}
         <section
           className={`flex-1 rounded-2xl border relative flex flex-col justify-between overflow-hidden min-h-0 ${
-            centerFocus === 'settings' || centerFocus === 'telemetry' ? 'p-0' : 'p-3'
+            centerFocus === 'settings' || centerFocus === 'telemetry' || centerFocus === 'swap'
+              ? 'p-0'
+              : 'p-3'
           } ${tileBase}`}
         >
           {/* Maximize Button for Expanded Center Views (Battery / FM / Phone / Temp / Navigation) */}
           {centerFocus !== 'home' &&
             centerFocus !== 'settings' &&
-            centerFocus !== 'telemetry' && (
+            centerFocus !== 'telemetry' &&
+            centerFocus !== 'swap' && (
               <button
                 type="button"
                 onClick={handleExpandCenterToFull}
@@ -1390,6 +1479,20 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
             </div>
           )}
 
+          {/* 9. BATTERY SWAP & RANGE EXTENSION HUB (COVERS CENTER PANE + LEFT PANE) */}
+          {centerFocus === 'swap' && (
+            <div className="flex-1 min-h-0 overflow-hidden">
+              <BatterySwapHub
+                bms={bms}
+                vehicleId={telemetryService.vehicleId}
+                walletBalanceInr={telemetryService.walletBalanceInr}
+                batteryBSubscription={telemetryService.batteryBSubscription}
+                initialTab={swapInitialTab}
+                onAbortToHome={() => setCenterFocus('home')}
+              />
+            </div>
+          )}
+
           {/* Right-Edge Pull Handle for Slide-In Right Pane (visible whenever auto-hide mode is active) */}
           {!rightPaneAlwaysVisible && (
             <button
@@ -1415,14 +1518,14 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
           )}
         </section>
 
-        {/* BOTTOM BAR (ALWAYS VISIBLE): Home | CarPlay / AA | Telemetry */}
+        {/* BOTTOM BAR (ALWAYS VISIBLE): Home | CarPlay / AA | Swap (Attached Icon) | Telemetry */}
         <nav
-          className={`px-2.5 py-1.5 rounded-2xl border grid grid-cols-3 gap-2 shrink-0 ${tileBase}`}
+          className={`px-2 py-1.5 rounded-2xl border grid grid-cols-4 gap-1.5 shrink-0 ${tileBase}`}
         >
           <button
             type="button"
             onClick={() => selectCenterItem('home')}
-            className={`py-1.5 rounded-xl flex items-center justify-center gap-1.5 text-xs font-gauge font-bold transition-all ${
+            className={`py-1.5 rounded-xl flex items-center justify-center gap-1.5 text-xs font-gauge font-bold transition-all whitespace-nowrap ${
               centerFocus === 'home'
                 ? 'bg-sky-600 text-white shadow-sm'
                 : isLight
@@ -1437,7 +1540,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
           <button
             type="button"
             onClick={() => onNavigateTo('projection')}
-            className={`relative py-1.5 rounded-xl flex items-center justify-center gap-1.5 text-xs font-gauge font-bold transition-all ${
+            className={`relative py-1.5 rounded-xl flex items-center justify-center gap-1.5 text-xs font-gauge font-bold transition-all whitespace-nowrap ${
               isPhoneConnected
                 ? 'bg-emerald-600 text-white shadow-sm hover:bg-emerald-500'
                 : isLight
@@ -1451,8 +1554,32 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
 
           <button
             type="button"
+            onClick={() => {
+              setSwapInitialTab('swap');
+              selectCenterItem('swap');
+            }}
+            title="Battery Swap & Range Extension"
+            aria-label="Open Battery Swap and Range Extension"
+            className={`py-1 rounded-xl flex items-center justify-center gap-1.5 text-xs font-gauge font-bold transition-all whitespace-nowrap ${
+              centerFocus === 'swap'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : isLight
+                ? 'hover:bg-[#e5e4dd] text-slate-800'
+                : 'hover:bg-slate-800 text-slate-300'
+            }`}
+          >
+            <img
+              src="/assets/aistudio/image_1c0084df.png"
+              alt="Swap"
+              className="w-6 h-6 rounded-full object-cover shrink-0"
+            />
+            <span>Swap</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => selectCenterItem('telemetry')}
-            className={`py-1.5 rounded-xl flex items-center justify-center gap-1.5 text-xs font-gauge font-bold transition-all ${
+            className={`py-1.5 rounded-xl flex items-center justify-center gap-1.5 text-xs font-gauge font-bold transition-all whitespace-nowrap ${
               centerFocus === 'telemetry'
                 ? 'bg-sky-600 text-white shadow-sm'
                 : isLight

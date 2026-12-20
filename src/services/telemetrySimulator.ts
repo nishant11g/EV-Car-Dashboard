@@ -24,7 +24,9 @@ import {
   StreamingMusicApp,
   FmStation,
   CockpitClusterTheme,
-  ClusterNavLayout
+  ClusterNavLayout,
+  BatteryBSubscription,
+  SwapReceipt,
 } from '../types/telemetry';
 import { INITIAL_DTCS, CRITICAL_FAULT_DTC } from '../data/dtcDatabase';
 import { indicatorSound } from './indicatorSound';
@@ -137,6 +139,9 @@ class TelemetryService {
     packBSoh: 95.5,
     packATempC: 28,
     packBTempC: 29,
+    batteryAId: 'ISH-BATA-109',
+    batteryBId: 'ISH-BATB-402',
+    batteryBInstalled: true,
     packVoltage: 72.4,
     packCurrent: 14.8,
     packPowerKw: 1.07,
@@ -147,6 +152,27 @@ class TelemetryService {
     chargingStatus: 'DISCONNECTED',
     chargeTimeRemainingMin: 0,
   };
+
+  // Vehicle Identity, Cloud SaaS Wallet & Battery B Range Extension Subscription
+  public vehicleId: string = 'ISH-EV-2026-042';
+  public walletBalanceInr: number = 850;
+  public batteryBSubscription: BatteryBSubscription = {
+    installed: true,
+    batteryId: 'ISH-BATB-402',
+    installedDateIso: new Date(Date.now() - 2 * 86_400_000).toLocaleDateString([], {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    }),
+    returnDueDateIso: new Date(Date.now() + 3 * 86_400_000).toLocaleDateString([], {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    }),
+    bookedDays: 5,
+    daysUsed: 2,
+  };
+  public swapReceipts: SwapReceipt[] = [];
 
   // Motor Telemetry
   public motorTelemetry: MotorTelemetry = {
@@ -593,14 +619,21 @@ class TelemetryService {
       this.telltales.regenBraking = false;
     }
 
-    // Battery SoC subtle drain during driving (Pack A & Pack B)
+    // Battery SoC subtle drain during driving (Single vs Dual Battery Mode)
     if (this.motorTelemetry.speedKmh > 0 && this.frameCount % 20 === 0) {
-      this.bms.packASoc = Math.max(0, Math.round((this.bms.packASoc - 0.02) * 100) / 100);
-      this.bms.packBSoc = Math.max(0, Math.round((this.bms.packBSoc - 0.02) * 100) / 100);
-      this.bms.soc = Math.round(((this.bms.packASoc + this.bms.packBSoc) / 2) * 100) / 100;
+      if (this.bms.batteryBInstalled) {
+        this.bms.packASoc = Math.max(0, Math.round((this.bms.packASoc - 0.02) * 100) / 100);
+        this.bms.packBSoc = Math.max(0, Math.round((this.bms.packBSoc - 0.02) * 100) / 100);
+        this.bms.soc = Math.round(((this.bms.packASoc + this.bms.packBSoc) / 2) * 100) / 100;
+        this.vehicleTrip.estimatedRangeKm = Math.round((this.bms.soc / 100) * 235);
+      } else {
+        this.bms.packASoc = Math.max(0, Math.round((this.bms.packASoc - 0.03) * 100) / 100);
+        this.bms.packBSoc = 0;
+        this.bms.soc = this.bms.packASoc;
+        this.vehicleTrip.estimatedRangeKm = Math.round((this.bms.soc / 100) * 120);
+      }
       this.vehicleTrip.odometerKm = Math.round((this.vehicleTrip.odometerKm + 0.01) * 10) / 10;
       this.vehicleTrip.tripKm = Math.round((this.vehicleTrip.tripKm + 0.01) * 10) / 10;
-      this.vehicleTrip.estimatedRangeKm = Math.round((this.bms.soc / 100) * 235);
     }
 
     // Check low SoC telltale
@@ -1446,6 +1479,97 @@ class TelemetryService {
   public resetTrip() {
     this.vehicleTrip.tripKm = 0;
     this.vehicleTrip.tripDurationSec = 0;
+    this.notify();
+  }
+
+  public setWalletBalance(amountInr: number) {
+    this.walletBalanceInr = Math.max(0, Math.round(amountInr));
+    this.notify();
+  }
+
+  public topUpWallet(addInr: number) {
+    this.walletBalanceInr = Math.max(0, Math.round(this.walletBalanceInr + addInr));
+    this.notify();
+  }
+
+  public applyBatterySwapOutcome(params: {
+    newBatteryAId?: string;
+    newSocA?: number;
+    installBatteryB?: {
+      batteryId: string;
+      soc: number;
+      days: number;
+      returnDueDate: string;
+    };
+    swapBatteryB?: {
+      batteryId: string;
+      soc: number;
+    };
+    uninstallBatteryB?: boolean;
+    deductAmountInr: number;
+    receipt: SwapReceipt;
+  }) {
+    if (params.newBatteryAId !== undefined && params.newSocA !== undefined) {
+      this.bms.batteryAId = params.newBatteryAId;
+      this.bms.packASoc = params.newSocA;
+      this.bms.packATempC = 26;
+    }
+
+    if (params.installBatteryB) {
+      this.bms.batteryBInstalled = true;
+      this.bms.batteryBId = params.installBatteryB.batteryId;
+      this.bms.packBSoc = params.installBatteryB.soc;
+      this.bms.packBTempC = 26;
+      this.batteryBSubscription = {
+        installed: true,
+        batteryId: params.installBatteryB.batteryId,
+        installedDateIso: new Date().toLocaleDateString([], {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        }),
+        returnDueDateIso: params.installBatteryB.returnDueDate,
+        bookedDays: params.installBatteryB.days,
+        daysUsed: 0,
+      };
+    }
+
+    if (params.swapBatteryB && this.bms.batteryBInstalled) {
+      this.bms.batteryBId = params.swapBatteryB.batteryId;
+      this.bms.packBSoc = params.swapBatteryB.soc;
+      this.bms.packBTempC = 26;
+      this.batteryBSubscription = {
+        ...this.batteryBSubscription,
+        batteryId: params.swapBatteryB.batteryId,
+      };
+    }
+
+    if (params.uninstallBatteryB) {
+      this.bms.batteryBInstalled = false;
+      this.bms.batteryBId = null;
+      this.bms.packBSoc = 0;
+      this.bms.packBTempC = this.vehicleTrip.ambientTempC;
+      this.batteryBSubscription = {
+        installed: false,
+        batteryId: null,
+        installedDateIso: null,
+        returnDueDateIso: null,
+        bookedDays: 0,
+        daysUsed: 0,
+      };
+    }
+
+    if (this.bms.batteryBInstalled) {
+      this.bms.soc = Math.round(((this.bms.packASoc + this.bms.packBSoc) / 2) * 100) / 100;
+      this.vehicleTrip.estimatedRangeKm = Math.round((this.bms.soc / 100) * 235);
+    } else {
+      this.bms.soc = this.bms.packASoc;
+      this.vehicleTrip.estimatedRangeKm = Math.round((this.bms.soc / 100) * 120);
+    }
+
+    this.walletBalanceInr = Math.max(0, Math.round(this.walletBalanceInr - params.deductAmountInr));
+    this.swapReceipts.unshift(params.receipt);
+    if (this.swapReceipts.length > 15) this.swapReceipts.pop();
     this.notify();
   }
 }

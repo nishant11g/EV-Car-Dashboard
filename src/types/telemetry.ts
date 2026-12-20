@@ -52,6 +52,9 @@ export interface BmsData {
   packBSoh: number;            // Battery Pack B SoH (%)
   packATempC: number;          // Battery Pack A Temp (°C)
   packBTempC: number;          // Battery Pack B Temp (°C)
+  batteryAId: string;          // Primary Battery A Serial ID
+  batteryBId: string | null;   // Add-On Battery B Serial ID (null when Single-Battery Mode)
+  batteryBInstalled: boolean;  // true = Dual-Battery Mode, false = Single-Battery Mode
   packVoltage: number;         // Volts (V)
   packCurrent: number;         // Amperes (A, + discharge, - regen/charge)
   packPowerKw: number;         // Calculated Power (kW)
@@ -322,3 +325,84 @@ export interface WhatsAppSnapshot {
   chats: WhatsAppChat[];
   calls: WhatsAppCallItem[];
 }
+
+export type SwapFlowMode =
+  | 'SWAP_A'
+  | 'SWAP_B'
+  | 'RANGE_EXT_ONLY'
+  | 'RANGE_EXT_COMBINED'
+  | 'UNINSTALL_B_ONLY'
+  | 'UNINSTALL_B_COMBINED';
+
+export interface BatteryBSubscription {
+  installed: boolean;
+  batteryId: string | null;
+  installedDateIso: string | null;
+  returnDueDateIso: string | null;
+  bookedDays: number;
+  daysUsed: number;
+}
+
+export interface SwapStation {
+  id: string;
+  name: string;
+  area: string;
+  distanceKm: number;
+  travelTimeMin: number;
+  availableBatteryA: number;
+  availableBatteryB: number;
+  emptyStorageDocks: number;
+  batteryVoltageV: number;
+  batterySocPercent: number;
+  supportsRangeExtension: boolean;
+  mapX: number; // 0-100 percentage coordinates on interactive map
+  mapY: number;
+  nextTurnHint: string;
+}
+
+export interface SwapBooking {
+  bookingId: string;
+  vehicleId: string;
+  mode: SwapFlowMode;
+  station: SwapStation;
+  reservedBatteryAId: string | null;
+  reservedBatteryBId: string | null;
+  reservedDockId: string | null;
+  rangeExtensionDays: number;
+  totalCountdownSec: number;
+  remainingSec: number;
+  threeMinWarningTriggered: boolean;
+  expired: boolean;
+}
+
+export interface SwapReceiptLineItem {
+  label: string;
+  detail: string;
+  amountInr: number;
+}
+
+export interface SwapReceipt {
+  transactionId: string;
+  bookingId: string;
+  vehicleId: string;
+  stationName: string;
+  mode: SwapFlowMode;
+  timestamp: string;
+  oldBatteryAId?: string;
+  newBatteryAId?: string;
+  oldSocA?: number;
+  newSocA?: number;
+  billableChargePercentA?: number;
+  oldBatteryBId?: string;
+  newBatteryBId?: string;
+  oldSocB?: number;
+  newSocB?: number;
+  billableChargePercentB?: number;
+  returnDueDate?: string;
+  daysUsedB?: number;
+  finalSocB?: number;
+  lineItems: SwapReceiptLineItem[];
+  totalDeductedInr: number;
+  updatedWalletBalanceInr: number;
+}
+
