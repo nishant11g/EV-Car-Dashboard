@@ -194,6 +194,29 @@ export interface WifiConnectionState {
   dataPacketsReceived: number;
 }
 
+export interface BluetoothDeviceItem {
+  name: string;
+  mac: string;
+  rssi: number;
+  deviceType: 'PHONE' | 'AUDIO' | 'LAPTOP' | 'DEVICE';
+  paired: boolean;
+  connected: boolean;
+}
+
+export interface BluetoothPairingRequest {
+  mac: string;
+  name: string;
+  variant: 'PASSKEY_CONFIRM' | 'PIN_ENTRY';
+  passkey: string;
+}
+
+export interface BluetoothConnectionState {
+  isEnabled: boolean;
+  isScanning: boolean;
+  strictPairingRequired: boolean;
+  devices: BluetoothDeviceItem[];
+}
+
 export interface ProjectionStatus {
   activeType: 'NONE' | 'CARPLAY' | 'ANDROID_AUTO';
   connectionMode: 'WIRELESS_5GHZ' | 'USB_WIRED';
@@ -236,3 +259,66 @@ export interface CloudDbSyncLog {
   responseMessage: string;
 }
 
+export type AaAppId = 'maps' | 'phone' | 'whatsapp' | 'menu' | 'media';
+
+export interface PhoneRecentCall {
+  id: string;
+  name: string;
+  number: string;
+  callType: 'incoming' | 'outgoing' | 'missed';
+  timestamp: string;
+  durationSec: number;
+}
+
+export interface PhoneContact {
+  id: string;
+  name: string;
+  number: string;
+  label: string;
+  isFavorite: boolean;
+  initials: string;
+}
+
+export interface PhoneSyncSnapshot {
+  permissionGranted: boolean;
+  lastSyncedAt: string;
+  source: 'pbap' | 'preview';
+  recents: PhoneRecentCall[];
+  favorites: PhoneContact[];
+  contacts: PhoneContact[];
+}
+
+export interface WhatsAppMessage {
+  id: string;
+  sender: string;
+  text: string;
+  timestamp: string;
+  fromMe: boolean;
+}
+
+export interface WhatsAppChat {
+  id: string;
+  senderName: string;
+  isGroup: boolean;
+  unreadCount: number;
+  canDirectReply: boolean;
+  lastTimestamp: string;
+  messages: WhatsAppMessage[];
+}
+
+export interface WhatsAppCallItem {
+  id: string;
+  callerName: string;
+  phoneNumber?: string;
+  direction: 'incoming' | 'outgoing' | 'missed';
+  status: 'ringing' | 'active' | 'ended';
+  timestamp: string;
+  durationSec: number;
+}
+
+export interface WhatsAppSnapshot {
+  notificationAccessGranted: boolean;
+  source: 'notification_listener' | 'preview';
+  chats: WhatsAppChat[];
+  calls: WhatsAppCallItem[];
+}

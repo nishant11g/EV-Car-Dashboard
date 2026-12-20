@@ -23,7 +23,8 @@ import {
   ArrowLeft,
   RotateCcw,
   TrendingUp,
-  Cpu
+  Cpu,
+  Maximize2
 } from 'lucide-react';
 
 interface TelemetryScreenProps {
@@ -31,7 +32,9 @@ interface TelemetryScreenProps {
   motorTelemetry: MotorTelemetry;
   vehicleTrip: VehicleTripData;
   history: TelemetrySnapshot[];
+  embedded?: boolean;
   onBack: () => void;
+  onMaximize?: () => void;
   onResetTrip: () => void;
 }
 
@@ -40,7 +43,9 @@ export const TelemetryScreen: React.FC<TelemetryScreenProps> = ({
   motorTelemetry,
   vehicleTrip,
   history,
+  embedded = false,
   onBack,
+  onMaximize,
   onResetTrip,
 }) => {
   const { theme } = useTheme();
@@ -79,7 +84,9 @@ export const TelemetryScreen: React.FC<TelemetryScreenProps> = ({
 
   return (
     <div
-      className={`relative w-full h-full flex flex-col justify-between p-4 overflow-y-auto select-none font-sans transition-colors duration-300 ${
+      className={`relative w-full h-full flex flex-col justify-between overflow-y-auto select-none font-sans transition-colors duration-300 ${
+        embedded ? 'p-2.5' : 'p-4'
+      } ${
         isLight
           ? 'bg-[#ecebe6] text-slate-900'
           : 'bg-[#070b14] text-white'
@@ -87,44 +94,48 @@ export const TelemetryScreen: React.FC<TelemetryScreenProps> = ({
     >
       {/* Top Header Bar */}
       <div
-        className={`flex items-center justify-between pb-3 border-b ${
+        className={`flex items-center justify-between gap-2 pb-2.5 border-b shrink-0 ${
           isLight ? 'border-black' : 'border-white'
         }`}
       >
-        <div className="flex items-center gap-3">
-          <button
-            onClick={onBack}
-            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-gauge font-bold transition-colors ${
-              isLight
-                ? 'bg-[#f5f4ef] hover:bg-[#e5e4dd] border-black text-slate-900 shadow-xs'
-                : 'bg-[#0e1424] hover:bg-slate-800 border-white text-slate-200'
-            }`}
-          >
-            <ArrowLeft className={`w-4 h-4 ${isLight ? 'text-sky-600' : 'text-cyan-400'}`} />
-            <span>BACK</span>
-          </button>
-          <div>
+        <div className="flex items-center gap-2.5 min-w-0">
+          {!embedded && (
+            <button
+              onClick={onBack}
+              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-gauge font-bold transition-colors shrink-0 ${
+                isLight
+                  ? 'bg-[#f5f4ef] hover:bg-[#e5e4dd] border-black text-slate-900 shadow-xs'
+                  : 'bg-[#0e1424] hover:bg-slate-800 border-white text-slate-200'
+              }`}
+            >
+              <ArrowLeft className={`w-4 h-4 ${isLight ? 'text-sky-600' : 'text-cyan-400'}`} />
+              <span>BACK</span>
+            </button>
+          )}
+          <div className="min-w-0">
             <h2
-              className={`text-base font-gauge font-bold tracking-wide ${
+              className={`${embedded ? 'text-xs' : 'text-base'} font-gauge font-bold tracking-wide truncate ${
                 isLight ? 'text-slate-900' : 'text-white'
               }`}
             >
-              EV POWERTRAIN & BMS TELEMETRY ENGINE
+              {embedded ? 'EV POWERTRAIN & BMS TELEMETRY' : 'EV POWERTRAIN & BMS TELEMETRY ENGINE'}
             </h2>
-            <span
-              className={`text-[11px] font-mono-telemetry ${
-                isLight ? 'text-slate-600' : 'text-slate-400'
-              }`}
-            >
-              CAN-CDC STREAM · ISO 11898-2 COMPLIANT · 50HZ UPDATE
-            </span>
+            {!embedded && (
+              <span
+                className={`text-[11px] font-mono-telemetry ${
+                  isLight ? 'text-slate-600' : 'text-slate-400'
+                }`}
+              >
+                CAN-CDC STREAM · ISO 11898-2 COMPLIANT · 50HZ UPDATE
+              </span>
+            )}
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={() => setShowResetConfirm(true)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs transition-colors ${
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-gauge font-bold transition-colors ${
               isLight
                 ? 'bg-[#f5f4ef] hover:bg-rose-50 border-black text-slate-800 hover:text-rose-600 shadow-xs'
                 : 'bg-slate-900 border-white hover:bg-slate-800 text-slate-300'
@@ -133,13 +144,27 @@ export const TelemetryScreen: React.FC<TelemetryScreenProps> = ({
             <RotateCcw className="w-3.5 h-3.5 text-amber-500" />
             <span>RESET TRIP</span>
           </button>
+          {embedded && onMaximize && (
+            <button
+              onClick={onMaximize}
+              title="Maximize Telemetry to Full Screen"
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-gauge font-bold transition-colors ${
+                isLight
+                  ? 'bg-[#f5f4ef] hover:bg-[#e5e4dd] border-black text-slate-900'
+                  : 'bg-[#0e1424] hover:bg-slate-800 border-white text-cyan-300'
+              }`}
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+              <span>MAXIMIZE</span>
+            </button>
+          )}
         </div>
       </div>
 
       {/* Main Grid: Telemetry Cards & Live Charts */}
-      <div className="grid grid-cols-12 gap-3.5 my-3 flex-1 items-stretch">
+      <div className="grid grid-cols-12 gap-3 my-2.5 flex-1 items-stretch">
         {/* Left Column: BMS Pack Metrics */}
-        <div className="col-span-4 space-y-3">
+        <div className="col-span-12 lg:col-span-4 space-y-3">
           {/* Main Traction Pack Card */}
           <div
             className={`p-3.5 rounded-2xl border shadow-sm transition-all ${
@@ -260,9 +285,9 @@ export const TelemetryScreen: React.FC<TelemetryScreenProps> = ({
         </div>
 
         {/* Center & Right: Motor Inverter & Live Interactive SVG Charts */}
-        <div className="col-span-8 flex flex-col justify-between space-y-3">
+        <div className="col-span-12 lg:col-span-8 flex flex-col justify-between space-y-3">
           {/* Motor / Power Metrics Bar */}
-          <div className="grid grid-cols-4 gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <div
               className={`p-3 rounded-2xl border flex items-center gap-3 shadow-xs ${
                 isLight ? 'bg-[#f5f4ef] border-black' : 'bg-[#0b101c] border-white'

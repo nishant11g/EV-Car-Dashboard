@@ -27,11 +27,13 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.speech.tts.TextToSpeech;
 import android.view.Display;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 
+import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -43,6 +45,7 @@ import org.json.JSONObject;
 
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -66,6 +69,10 @@ public class MainActivity extends BridgeActivity {
     private ClusterPresentation clusterPresentation;
     private UsbManager usbManager;
     private WirelessAndroidAutoManager wirelessAaManager;
+    private ConnectivitySettingsManager connectivitySettingsManager;
+    private PhoneSyncManager phoneSyncManager;
+    private TextToSpeech whatsappTts;
+    private volatile boolean whatsappTtsReady = false;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     private volatile boolean hasSecondaryDisplay = false;
@@ -189,6 +196,51 @@ public class MainActivity extends BridgeActivity {
                 dispatchPhoneCallEvent(callState, phoneNumber, phoneName);
             }
         });
+
+        // Initialize secure Wi-Fi & Bluetooth Settings Manager (strict WPA2/WPA3 password & Bluetooth pair-code verification)
+        connectivitySettingsManager = new ConnectivitySettingsManager(this, new ConnectivitySettingsManager.ConnectivityListener() {
+            @Override
+            public void onWifiStateUpdated(String wifiStateJson) {
+                dispatchRawJsonEvent("ishmin-wifi-state", wifiStateJson);
+            }
+
+            @Override
+            public void onBluetoothStateUpdated(String btStateJson) {
+                dispatchRawJsonEvent("ishmin-bt-state", btStateJson);
+            }
+
+            @Override
+            public void onBluetoothPairingRequest(String pairingJson) {
+                dispatchRawJsonEvent("ishmin-bt-pairing-request", pairingJson);
+            }
+
+            @Override
+            public void onConnectivityStatus(String channel, boolean ok, String message) {
+                try {
+                    JSONObject payload = new JSONObject();
+                    payload.put("channel", channel != null ? channel : "");
+                    payload.put("ok", ok);
+                    payload.put("message", message != null ? message : "");
+                    dispatchJsEvent("ishmin-connectivity-status", payload);
+                } catch (Exception ignored) {
+                    // ignore
+                }
+            }
+        });
+
+        // Initialize native Phonebook (PBAP Contacts/Favorites/Call Logs) + WhatsApp Notification Listener + TTS
+        phoneSyncManager = new PhoneSyncManager(this);
+        WhatsAppBridgeService.setListener(snapshotJson -> dispatchRawJsonEvent("ishmin-whatsapp-update", snapshotJson));
+        try {
+            whatsappTts = new TextToSpeech(this, status -> {
+                if (status == TextToSpeech.SUCCESS && whatsappTts != null) {
+                    whatsappTts.setLanguage(Locale.getDefault());
+                    whatsappTtsReady = true;
+                }
+            });
+        } catch (Exception ignored) {
+            whatsappTtsReady = false;
+        }
 
         // Keep WebView background pure black to prevent any white flash during initial load
         if (getBridge() != null && getBridge().getWebView() != null) {
@@ -382,6 +434,155 @@ public class MainActivity extends BridgeActivity {
         public boolean sendMediaTransport(String command) {
             return wirelessAaManager != null && wirelessAaManager.sendMediaTransport(command);
         }
+
+        // --- Secure Wi-Fi & Bluetooth Settings Controls ---
+
+        @JavascriptInterface
+        public String getWifiStateJson() {
+            return connectivitySettingsManager != null ? connectivitySettingsManager.getWifiSnapshotJson() : "{}";
+        }
+
+        @JavascriptInterface
+        public void setWifiEnabled(boolean enabled) {
+            if (connectivitySettingsManager != null) {
+                connectivitySettingsManager.setWifiEnabled(enabled);
+            }
+        }
+
+        @JavascriptInterface
+        public void scanWifiNetworks() {
+            if (connectivitySettingsManager != null) {
+                connectivitySettingsManager.scanWifiNetworks();
+            }
+        }
+
+        @JavascriptInterface
+        public void connectWifiSecure(String ssid, String password, String security) {
+            if (connectivitySettingsManager != null) {
+                connectivitySettingsManager.connectWifiSecure(ssid, password, security);
+            }
+        }
+
+        @JavascriptInterface
+        public void disconnectWifi() {
+            if (connectivitySettingsManager != null) {
+                connectivitySettingsManager.disconnectWifi();
+            }
+        }
+
+        @JavascriptInterface
+        public String getBluetoothStateJson() {
+            return connectivitySettingsManager != null ? connectivitySettingsManager.getBluetoothSnapshotJson() : "{}";
+        }
+
+        @JavascriptInterface
+        public void setBluetoothEnabled(boolean enabled) {
+            if (connectivitySettingsManager != null) {
+                connectivitySettingsManager.setBluetoothEnabled(enabled);
+            }
+        }
+
+        @JavascriptInterface
+        public void scanBluetoothDevices() {
+            if (connectivitySettingsManager != null) {
+                connectivitySettingsManager.scanBluetoothDevices();
+            }
+        }
+
+        @JavascriptInterface
+        public void startBluetoothPairing(String mac) {
+            if (connectivitySettingsManager != null) {
+                connectivitySettingsManager.startBluetoothPairing(mac);
+            }
+        }
+
+        @JavascriptInterface
+        public void confirmBluetoothPairing(String mac, boolean approved, String code) {
+            if (connectivitySettingsManager != null) {
+                connectivitySettingsManager.confirmBluetoothPairing(mac, approved, code);
+            }
+        }
+
+        @JavascriptInterface
+        public void unpairBluetoothDevice(String mac) {
+            if (connectivitySettingsManager != null) {
+                connectivitySettingsManager.unpairBluetoothDevice(mac);
+            }
+        }
+
+        // --- Synced Phone Directory (Recents, Favorites, Contacts via Bluetooth PBAP) ---
+
+        @JavascriptInterface
+        public String getPhoneBookSnapshotJson() {
+            return phoneSyncManager != null ? phoneSyncManager.getPhoneBookSnapshotJson() : "{}";
+        }
+
+        @JavascriptInterface
+        public void requestPhoneBookSync() {
+            if (phoneSyncManager == null) return;
+            mainHandler.post(() -> {
+                if (!phoneSyncManager.hasPhonebookPermissions()) {
+                    phoneSyncManager.requestPermissions(MainActivity.this);
+                } else {
+                    dispatchRawJsonEvent("ishmin-phonebook-update", phoneSyncManager.getPhoneBookSnapshotJson());
+                }
+            });
+        }
+
+        // --- WhatsApp Android Auto Bridge (Chats, Direct Reply, Read Aloud TTS, Calls) ---
+
+        @JavascriptInterface
+        public String getWhatsAppSnapshotJson() {
+            return WhatsAppBridgeService.getSnapshotJson(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public boolean replyWhatsAppChat(String chatId, String replyText) {
+            return WhatsAppBridgeService.replyToChat(MainActivity.this, chatId, replyText);
+        }
+
+        @JavascriptInterface
+        public boolean readWhatsAppAloud(String text) {
+            if (text == null || text.trim().isEmpty() || whatsappTts == null || !whatsappTtsReady) {
+                return false;
+            }
+            mainHandler.post(() -> {
+                try {
+                    whatsappTts.speak(text.trim(), TextToSpeech.QUEUE_FLUSH, null, "ishmin-wa-tts");
+                } catch (Exception ignored) {
+                    // ignore
+                }
+            });
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean answerWhatsAppCall(String callId) {
+            return WhatsAppBridgeService.answerCall(MainActivity.this, callId);
+        }
+
+        @JavascriptInterface
+        public boolean declineWhatsAppCall(String callId) {
+            return WhatsAppBridgeService.declineCall(MainActivity.this, callId);
+        }
+
+        @JavascriptInterface
+        public boolean isNotificationAccessEnabled() {
+            return WhatsAppBridgeService.isNotificationListenerEnabled(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void openNotificationAccessSettings() {
+            mainHandler.post(() -> WhatsAppBridgeService.openNotificationAccessSettings(MainActivity.this));
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == PhoneSyncManager.REQ_PHONEBOOK_PERMS && phoneSyncManager != null) {
+            dispatchRawJsonEvent("ishmin-phonebook-update", phoneSyncManager.getPhoneBookSnapshotJson());
+        }
     }
 
     @Override
@@ -421,6 +622,19 @@ public class MainActivity extends BridgeActivity {
         mainHandler.removeCallbacksAndMessages(null);
         if (wirelessAaManager != null) {
             wirelessAaManager.disconnect();
+        }
+        if (connectivitySettingsManager != null) {
+            connectivitySettingsManager.destroy();
+        }
+        WhatsAppBridgeService.setListener(null);
+        if (whatsappTts != null) {
+            try {
+                whatsappTts.stop();
+                whatsappTts.shutdown();
+            } catch (Exception ignored) {
+                // ignore
+            }
+            whatsappTts = null;
         }
         dismissClusterPresentation();
         if (displayManager != null) {
@@ -788,11 +1002,16 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void dispatchJsEvent(String eventName, JSONObject payload) {
+        dispatchRawJsonEvent(eventName, payload != null ? payload.toString() : "{}");
+    }
+
+    private void dispatchRawJsonEvent(String eventName, String jsonStr) {
         mainHandler.post(() -> {
             if (getBridge() == null || getBridge().getWebView() == null) return;
             try {
+                String safeJson = (jsonStr != null && !jsonStr.trim().isEmpty()) ? jsonStr : "{}";
                 String js = "window.dispatchEvent(new CustomEvent('" + eventName + "', { detail: "
-                    + payload.toString() + " }));";
+                    + safeJson + " }));";
                 getBridge().getWebView().evaluateJavascript(js, null);
             } catch (Exception ignored) {
                 // ignore

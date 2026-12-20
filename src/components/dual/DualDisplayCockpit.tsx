@@ -13,12 +13,14 @@ import {
   VehicleTripData,
   Gear,
   DriveMode,
+  RegenLevel,
   TelltaleState,
   ProjectionStatus,
   StreamingMusicApp,
   CockpitClusterTheme,
   ClusterNavLayout,
   COCKPIT_CLUSTER_THEMES,
+  TelemetrySnapshot,
 } from '../../types/telemetry';
 import { useTheme } from '../../context/ThemeContext';
 import { Flame } from 'lucide-react';
@@ -27,8 +29,13 @@ interface DualDisplayCockpitProps {
   bms: BmsData;
   motorTelemetry: MotorTelemetry;
   vehicleTrip: VehicleTripData;
+  history: TelemetrySnapshot[];
   gear: Gear;
   driveMode: DriveMode;
+  regenLevel: RegenLevel;
+  headlightsOn: boolean;
+  autoHeadlightTheme: boolean;
+  rightPaneAlwaysVisible: boolean;
   telltales: TelltaleState;
   projection: ProjectionStatus;
   cockpitClusterTheme: CockpitClusterTheme;
@@ -42,7 +49,12 @@ interface DualDisplayCockpitProps {
   isFlashing: boolean;
   isPlayingMedia: boolean;
   isIviCrashed: boolean;
+  onSetDriveMode: (mode: DriveMode) => void;
+  onSetRegenLevel: (level: RegenLevel) => void;
   onSetCockpitClusterTheme: (theme: CockpitClusterTheme) => void;
+  onToggleHeadlights: () => void;
+  onToggleAutoHeadlightTheme: () => void;
+  onToggleRightPaneAlwaysVisible: () => void;
   onToggleClusterMaps: () => void;
   onToggleClusterNavFull: () => void;
   onStepVolume: (delta: number) => void;
@@ -52,6 +64,7 @@ interface DualDisplayCockpitProps {
   onPrevMedia: () => void;
   onSelectFmStation: (idx: number) => void;
   onSelectStreamingApp: (app: StreamingMusicApp) => void;
+  onResetTrip: () => void;
   onStartCarPlay: () => void;
   onStartAndroidAuto: () => void;
   onDisconnectProjection: () => void;
@@ -60,14 +73,21 @@ interface DualDisplayCockpitProps {
   ) => void;
   onToggleDriveMode: () => void;
   onRecoverIvi: () => void;
+  iviContent?: React.ReactNode;
+  iviModeLabel?: string;
 }
 
 export const DualDisplayCockpit: React.FC<DualDisplayCockpitProps> = ({
   bms,
   motorTelemetry,
   vehicleTrip,
+  history,
   gear,
   driveMode,
+  regenLevel,
+  headlightsOn,
+  autoHeadlightTheme,
+  rightPaneAlwaysVisible,
   telltales,
   projection,
   cockpitClusterTheme,
@@ -81,7 +101,12 @@ export const DualDisplayCockpit: React.FC<DualDisplayCockpitProps> = ({
   isFlashing,
   isPlayingMedia,
   isIviCrashed,
+  onSetDriveMode,
+  onSetRegenLevel,
   onSetCockpitClusterTheme,
+  onToggleHeadlights,
+  onToggleAutoHeadlightTheme,
+  onToggleRightPaneAlwaysVisible,
   onToggleClusterMaps,
   onToggleClusterNavFull,
   onStepVolume,
@@ -91,12 +116,15 @@ export const DualDisplayCockpit: React.FC<DualDisplayCockpitProps> = ({
   onPrevMedia,
   onSelectFmStation,
   onSelectStreamingApp,
+  onResetTrip,
   onStartCarPlay,
   onStartAndroidAuto,
   onDisconnectProjection,
   onNavigateToIviScreen,
   onToggleDriveMode,
   onRecoverIvi,
+  iviContent,
+  iviModeLabel,
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
@@ -172,45 +200,60 @@ export const DualDisplayCockpit: React.FC<DualDisplayCockpitProps> = ({
               IVI · 7.0&quot; TOUCH (DSI RIBBON)
             </strong>
           </div>
-          <span className="font-mono-telemetry text-sky-600">25% | 50% | 25% · emteria.OS</span>
+          <span className="font-mono-telemetry text-sky-600">
+            {iviModeLabel || `10% | ${rightPaneAlwaysVisible ? '80%' : '90%'} | 10% · emteria.OS`}
+          </span>
         </div>
 
-        <div className="w-full h-[450px] relative">
-          <IviDashboard
-            bms={bms}
-            motorTelemetry={motorTelemetry}
-            vehicleTrip={vehicleTrip}
-            gear={gear}
-            driveMode={driveMode}
-            projection={projection}
-            cockpitClusterTheme={cockpitClusterTheme}
-            clusterNavLayout={clusterNavLayout}
-            clusterMapsEnabled={clusterMapsEnabled}
-            systemVolume={systemVolume}
-            isSystemMuted={isSystemMuted}
-            fmStationIndex={fmStationIndex}
-            streamingApp={streamingApp}
-            trackIndex={trackIndex}
-            isPlayingMedia={isPlayingMedia}
-            onSetCockpitClusterTheme={onSetCockpitClusterTheme}
-            onToggleClusterMaps={onToggleClusterMaps}
-            onToggleClusterNavFull={onToggleClusterNavFull}
-            onStepVolume={onStepVolume}
-            onToggleMute={onToggleMute}
-            onTogglePlayMedia={onTogglePlayMedia}
-            onNextMedia={onNextMedia}
-            onPrevMedia={onPrevMedia}
-            onSelectFmStation={onSelectFmStation}
-            onSelectStreamingApp={onSelectStreamingApp}
-            onStartCarPlay={onStartCarPlay}
-            onStartAndroidAuto={onStartAndroidAuto}
-            onDisconnectProjection={onDisconnectProjection}
-            onNavigateTo={onNavigateToIviScreen}
-            onToggleDriveMode={onToggleDriveMode}
-          />
+        <div className="w-full h-[450px] relative overflow-hidden">
+          {iviContent ?? (
+            <IviDashboard
+              bms={bms}
+              motorTelemetry={motorTelemetry}
+              vehicleTrip={vehicleTrip}
+              history={history}
+              gear={gear}
+              driveMode={driveMode}
+              regenLevel={regenLevel}
+              headlightsOn={headlightsOn}
+              autoHeadlightTheme={autoHeadlightTheme}
+              rightPaneAlwaysVisible={rightPaneAlwaysVisible}
+              projection={projection}
+              cockpitClusterTheme={cockpitClusterTheme}
+              clusterNavLayout={clusterNavLayout}
+              clusterMapsEnabled={clusterMapsEnabled}
+              systemVolume={systemVolume}
+              isSystemMuted={isSystemMuted}
+              fmStationIndex={fmStationIndex}
+              streamingApp={streamingApp}
+              trackIndex={trackIndex}
+              isPlayingMedia={isPlayingMedia}
+              onSetDriveMode={onSetDriveMode}
+              onSetRegenLevel={onSetRegenLevel}
+              onSetCockpitClusterTheme={onSetCockpitClusterTheme}
+              onToggleHeadlights={onToggleHeadlights}
+              onToggleAutoHeadlightTheme={onToggleAutoHeadlightTheme}
+              onToggleRightPaneAlwaysVisible={onToggleRightPaneAlwaysVisible}
+              onToggleClusterMaps={onToggleClusterMaps}
+              onToggleClusterNavFull={onToggleClusterNavFull}
+              onStepVolume={onStepVolume}
+              onToggleMute={onToggleMute}
+              onTogglePlayMedia={onTogglePlayMedia}
+              onNextMedia={onNextMedia}
+              onPrevMedia={onPrevMedia}
+              onSelectFmStation={onSelectFmStation}
+              onSelectStreamingApp={onSelectStreamingApp}
+              onResetTrip={onResetTrip}
+              onStartCarPlay={onStartCarPlay}
+              onStartAndroidAuto={onStartAndroidAuto}
+              onDisconnectProjection={onDisconnectProjection}
+              onNavigateTo={onNavigateToIviScreen}
+              onToggleDriveMode={onToggleDriveMode}
+            />
+          )}
 
-          {/* Simulated Crash Overlay (Cluster above stays running) */}
-          {isIviCrashed && (
+          {/* Simulated Crash Overlay when fallback IviDashboard is rendered directly */}
+          {!iviContent && isIviCrashed && (
             <div className="absolute inset-0 bg-black/90 backdrop-blur-md z-40 flex flex-col items-center justify-center p-6 text-center">
               <div className="w-14 h-14 rounded-2xl bg-rose-950/80 border border-rose-500/50 flex items-center justify-center text-rose-400 mb-3 animate-bounce">
                 <Flame className="w-7 h-7" />

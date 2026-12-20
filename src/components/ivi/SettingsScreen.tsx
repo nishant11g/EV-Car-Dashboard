@@ -23,8 +23,11 @@ import {
   Check,
   Sparkles,
   Sliders,
-  Lightbulb
+  Lightbulb,
+  Maximize2,
+  PanelRight
 } from 'lucide-react';
+import { ConnectivitySettingsPanel } from './ConnectivitySettingsPanel';
 
 interface SettingsScreenProps {
   driveMode: DriveMode;
@@ -32,12 +35,16 @@ interface SettingsScreenProps {
   cockpitClusterTheme: CockpitClusterTheme;
   headlightsOn: boolean;
   autoHeadlightTheme: boolean;
+  rightPaneAlwaysVisible?: boolean;
+  embedded?: boolean;
   onBack: () => void;
+  onMaximize?: () => void;
   onSetDriveMode: (mode: DriveMode) => void;
   onSetRegenLevel: (level: RegenLevel) => void;
   onSetCockpitClusterTheme: (theme: CockpitClusterTheme) => void;
   onToggleHeadlights: () => void;
   onToggleAutoHeadlightTheme: () => void;
+  onToggleRightPaneAlwaysVisible?: () => void;
 }
 
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({
@@ -46,12 +53,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   cockpitClusterTheme,
   headlightsOn,
   autoHeadlightTheme,
+  rightPaneAlwaysVisible = false,
+  embedded = false,
   onBack,
+  onMaximize,
   onSetDriveMode,
   onSetRegenLevel,
   onSetCockpitClusterTheme,
   onToggleHeadlights,
   onToggleAutoHeadlightTheme,
+  onToggleRightPaneAlwaysVisible,
 }) => {
   const { theme, setTheme } = useTheme();
   const isLight = theme === 'light';
@@ -81,7 +92,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   return (
     <div
-      className={`relative w-full h-full flex flex-col justify-between p-4 overflow-y-auto select-none font-sans transition-colors duration-300 ${
+      className={`relative w-full h-full flex flex-col justify-between overflow-y-auto select-none font-sans transition-colors duration-300 ${
+        embedded ? 'p-2.5' : 'p-4'
+      } ${
         isLight
           ? 'bg-[#ecebe6] text-slate-900'
           : 'bg-[#070b14] text-white'
@@ -89,53 +102,78 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     >
       {/* Top Header */}
       <div
-        className={`flex items-center justify-between pb-3 border-b ${
+        className={`flex items-center justify-between gap-2 pb-2.5 border-b shrink-0 ${
           isLight ? 'border-black' : 'border-white'
         }`}
       >
-        <div className="flex items-center gap-3">
-          <button
-            onClick={onBack}
-            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-gauge font-bold transition-colors ${
-              isLight
-                ? 'bg-[#f5f4ef] hover:bg-[#e5e4dd] border-black text-slate-900 shadow-xs'
-                : 'bg-[#0e1424] hover:bg-slate-800 border-white text-slate-200'
-            }`}
-          >
-            <ArrowLeft className={`w-4 h-4 ${isLight ? 'text-sky-600' : 'text-cyan-400'}`} />
-            <span>BACK</span>
-          </button>
-          <div>
+        <div className="flex items-center gap-2.5 min-w-0">
+          {!embedded && (
+            <button
+              onClick={onBack}
+              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-gauge font-bold transition-colors shrink-0 ${
+                isLight
+                  ? 'bg-[#f5f4ef] hover:bg-[#e5e4dd] border-black text-slate-900 shadow-xs'
+                  : 'bg-[#0e1424] hover:bg-slate-800 border-white text-slate-200'
+              }`}
+            >
+              <ArrowLeft className={`w-4 h-4 ${isLight ? 'text-sky-600' : 'text-cyan-400'}`} />
+              <span>BACK</span>
+            </button>
+          )}
+          <div className="min-w-0">
             <h2
-              className={`text-base font-gauge font-bold tracking-wide ${
+              className={`${embedded ? 'text-xs' : 'text-base'} font-gauge font-bold tracking-wide truncate ${
                 isLight ? 'text-slate-900' : 'text-white'
               }`}
             >
-              VEHICLE CONTROLS & HMI THEME CONFIGURATION
+              {embedded ? 'VEHICLE SETTINGS & CONNECTIVITY' : 'VEHICLE CONTROLS & HMI THEME CONFIGURATION'}
             </h2>
-            <span
-              className={`text-[11px] font-mono-telemetry ${
-                isLight ? 'text-slate-600' : 'text-slate-400'
-              }`}
-            >
-              PALE WHITE DAY THEME · POWERTRAIN CALIBRATION · SAFETY BUZZER
-            </span>
+            {!embedded && (
+              <span
+                className={`text-[11px] font-mono-telemetry ${
+                  isLight ? 'text-slate-600' : 'text-slate-400'
+                }`}
+              >
+                WI-FI &amp; BLUETOOTH SECURITY · COCKPIT THEMES · POWERTRAIN CALIBRATION
+              </span>
+            )}
           </div>
         </div>
 
-        <div
-          className={`flex items-center gap-2 text-xs font-mono-telemetry ${
-            isLight ? 'text-slate-600' : 'text-slate-400'
-          }`}
-        >
-          <span>ISHMIN COCKPIT v0.3 · emteria.OS</span>
+        <div className="flex items-center gap-2 shrink-0">
+          {!embedded && (
+            <span
+              className={`text-xs font-mono-telemetry ${
+                isLight ? 'text-slate-600' : 'text-slate-400'
+              }`}
+            >
+              ISHMIN COCKPIT v0.3 · emteria.OS
+            </span>
+          )}
+          {embedded && onMaximize && (
+            <button
+              onClick={onMaximize}
+              title="Maximize Settings to Full Screen"
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-gauge font-bold transition-colors ${
+                isLight
+                  ? 'bg-[#f5f4ef] hover:bg-[#e5e4dd] border-black text-slate-900'
+                  : 'bg-[#0e1424] hover:bg-slate-800 border-white text-cyan-300'
+              }`}
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+              <span>MAXIMIZE</span>
+            </button>
+          )}
         </div>
       </div>
 
       {/* Main Settings Grid */}
-      <div className="grid grid-cols-12 gap-3.5 my-3 flex-1 items-stretch">
+      <div className="grid grid-cols-12 gap-3 my-2.5 flex-1 items-stretch">
+        {/* Secure Wi-Fi & Bluetooth Connectivity Controls */}
+        <ConnectivitySettingsPanel />
+
         {/* Drive Mode & Regen Column */}
-        <div className="col-span-6 space-y-3.5">
+        <div className="col-span-12 lg:col-span-6 space-y-3">
           {/* THEME SELECTION CARD */}
           <div
             className={`p-4 rounded-2xl border shadow-sm transition-all ${
@@ -282,6 +320,59 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 </button>
               </div>
             </div>
+
+            {/* Right Pane Visibility Setting (Slide-In vs Always Visible) */}
+            {onToggleRightPaneAlwaysVisible && (
+              <div
+                className={`mt-2.5 p-3 rounded-xl border flex items-center justify-between gap-2 ${
+                  isLight
+                    ? 'bg-[#eae9e3] border-black text-slate-900'
+                    : 'bg-[#070b14] border-white/70 text-slate-100'
+                }`}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <PanelRight
+                    className={`w-4 h-4 shrink-0 ${
+                      rightPaneAlwaysVisible
+                        ? isLight
+                          ? 'text-sky-600'
+                          : 'text-cyan-400'
+                        : isLight
+                        ? 'text-slate-600'
+                        : 'text-slate-400'
+                    }`}
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs font-gauge font-bold tracking-wide">
+                      IVI RIGHT PANE DISPLAY
+                    </div>
+                    <div
+                      className={`text-[10px] ${
+                        isLight ? 'text-slate-600' : 'text-slate-400'
+                      }`}
+                    >
+                      {rightPaneAlwaysVisible
+                        ? 'Pinned always visible (10% right rail)'
+                        : 'Auto-hide slide-in on edge handle or Home tap'}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  onClick={onToggleRightPaneAlwaysVisible}
+                  className={`px-3 py-1.5 rounded-lg border text-[10px] font-gauge font-bold shrink-0 transition-colors ${
+                    rightPaneAlwaysVisible
+                      ? isLight
+                        ? 'bg-[#a6e62e] border-black text-slate-950'
+                        : 'bg-[#b8f23c] border-white text-slate-950'
+                      : isLight
+                      ? 'bg-[#f5f4ef] border-black text-slate-800 hover:bg-[#e1e0d9]'
+                      : 'bg-slate-900 border-white/60 text-slate-300 hover:bg-slate-800'
+                  }`}
+                >
+                  {rightPaneAlwaysVisible ? 'ALWAYS VISIBLE' : 'SLIDE-IN'}
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Drive Mode Card */}
@@ -384,7 +475,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </div>
 
         {/* Display, Cockpit Themes, Sound & Hardware Column */}
-        <div className="col-span-6 space-y-3.5">
+        <div className="col-span-12 lg:col-span-6 space-y-3">
           {/* COCKPIT DISPLAY THEME (5 Themes — Names Only) */}
           <div
             className={`p-4 rounded-2xl border shadow-sm transition-all ${

@@ -17,6 +17,7 @@ import {
   TelemetrySnapshot,
   WifiNetwork,
   WifiConnectionState,
+  BluetoothConnectionState,
   ProjectionStatus,
   CloudDbConfig,
   CloudDbSyncLog,
@@ -81,6 +82,7 @@ class TelemetryService {
   public clusterNavLayout: ClusterNavLayout = 'Standard';
   public clusterMapsEnabled: boolean = false;
   public autoHeadlightTheme: boolean = true;
+  public rightPaneAlwaysVisible: boolean = false;
 
   // System Volume (Always visible on top of IVI Center Screen)
   public systemVolume: number = 68;
@@ -252,9 +254,50 @@ class TelemetryService {
       frequency: '5GHz',
       security: 'OPEN',
       isConnected: false,
-      isKnown: true,
+      isKnown: false,
     },
   ];
+
+  // Bluetooth Connection State (Strict 6-digit pairing passkey / PIN required)
+  public bluetoothState: BluetoothConnectionState = {
+    isEnabled: true,
+    isScanning: false,
+    strictPairingRequired: true,
+    devices: [
+      {
+        name: 'Pixel 8 Pro',
+        mac: 'A4:83:E7:2B:91:4C',
+        rssi: -48,
+        deviceType: 'PHONE',
+        paired: false,
+        connected: false,
+      },
+      {
+        name: 'OnePlus 12 5G',
+        mac: 'D8:3A:DD:6F:10:8E',
+        rssi: -59,
+        deviceType: 'PHONE',
+        paired: false,
+        connected: false,
+      },
+      {
+        name: 'Galaxy S24 Ultra',
+        mac: '6C:2F:8A:44:C9:12',
+        rssi: -64,
+        deviceType: 'PHONE',
+        paired: false,
+        connected: false,
+      },
+      {
+        name: 'Cabin OBD-II BT Module',
+        mac: '00:1D:A5:68:98:8A',
+        rssi: -52,
+        deviceType: 'DEVICE',
+        paired: false,
+        connected: false,
+      },
+    ],
+  };
 
   // Apple CarPlay & Android Auto Projection State (Disconnected by default until user connects phone)
   public projection: ProjectionStatus = {
@@ -347,6 +390,10 @@ class TelemetryService {
       if (savedHeadlights === 'true') {
         this.telltales.lowBeam = true;
       }
+      const savedRightPaneAlways = localStorage.getItem('ishmin_right_pane_always_visible');
+      if (savedRightPaneAlways === 'true') {
+        this.rightPaneAlwaysVisible = true;
+      }
     } catch {
       // ignore
     }
@@ -385,6 +432,9 @@ class TelemetryService {
           this.notify();
         } else if (e.key === 'ishmin_auto_headlight_theme') {
           this.autoHeadlightTheme = e.newValue !== 'false';
+          this.notify();
+        } else if (e.key === 'ishmin_right_pane_always_visible') {
+          this.rightPaneAlwaysVisible = e.newValue === 'true';
           this.notify();
         }
       });
@@ -712,6 +762,16 @@ class TelemetryService {
     this.notify();
   }
 
+  public setRightPaneAlwaysVisible(alwaysVisible: boolean) {
+    this.rightPaneAlwaysVisible = alwaysVisible;
+    try {
+      localStorage.setItem('ishmin_right_pane_always_visible', String(alwaysVisible));
+    } catch {
+      // ignore
+    }
+    this.notify();
+  }
+
   public toggleHighBeam() {
     this.telltales.highBeam = !this.telltales.highBeam;
     this.persistHeadlightsState();
@@ -786,7 +846,7 @@ class TelemetryService {
 
   public connectWifi(ssid: string) {
     const target = this.availableWifiNetworks.find((n) => n.ssid === ssid);
-    if (!target) return;
+    if (!target || target.security === 'OPEN') return;
 
     this.availableWifiNetworks.forEach((n) => {
       n.isConnected = n.ssid === ssid;
@@ -803,6 +863,32 @@ class TelemetryService {
     this.notify();
   }
 
+  public connectWifiWithPassword(ssid: string, password: string): { ok: boolean; message: string } {
+    if (!this.wifiState.isEnabled) {
+      return { ok: false, message: 'Turn Wi-Fi ON before connecting.' };
+    }
+    const target = this.availableWifiNetworks.find((n) => n.ssid === ssid);
+    if (!target) {
+      return { ok: false, message: 'Selected Wi-Fi network was not found.' };
+    }
+    if (target.security === 'OPEN') {
+      return {
+        ok: false,
+        message: 'Unsecured OPEN networks are blocked. Only password-protected WPA2/WPA3 networks are allowed.',
+      };
+    }
+    const trimmed = password.trim();
+    if (trimmed.length < 8 || trimmed.length > 63) {
+      return {
+        ok: false,
+        message: 'Password must be 8 to 63 characters to connect securely.',
+      };
+    }
+    target.isKnown = true;
+    this.connectWifi(ssid);
+    return { ok: true, message: `Connected securely to ${ssid} (${target.security}).` };
+  }
+
   public disconnectWifi() {
     this.availableWifiNetworks.forEach((n) => (n.isConnected = false));
     this.wifiState.connectedNetwork = null;
@@ -813,17 +899,124 @@ class TelemetryService {
     this.notify();
   }
 
-  public toggleWifiEnabled() {
-    this.wifiState.isEnabled = !this.wifiState.isEnabled;
-    if (!this.wifiState.isEnabled) {
+  public setWifiEnabled(enabled: boolean) {
+    if (this.wifiState.isEnabled === enabled) return;
+    this.wifiState.isEnabled = enabled;
+    if (!enabled) {
       this.disconnectWifi();
     } else {
-      // Reconnect to default known network
-      const known = this.availableWifiNetworks.find((n) => n.isKnown) || this.availableWifiNetworks[0];
-      if (known) {
-        this.connectWifi(known.ssid);
-      }
+      this.notify();
     }
+  }
+
+  public toggleWifiEnabled() {
+    this.setWifiEnabled(!this.wifiState.isEnabled);
+  }
+
+  public scanWifiNetworks() {
+    if (!this.wifiState.isEnabled) return;
+    // Refresh RSSI readings slightly to simulate a live RF scan in preview
+    this.availableWifiNetworks = this.availableWifiNetworks.map((net) => ({
+      ...net,
+      signalStrengthDbm: Math.max(
+        -85,
+        Math.min(-35, net.signalStrengthDbm + Math.round((Math.random() - 0.5) * 4))
+      ),
+    }));
+    this.notify();
+  }
+
+  public setBluetoothEnabled(enabled: boolean) {
+    if (this.bluetoothState.isEnabled === enabled) return;
+    this.bluetoothState.isEnabled = enabled;
+    this.bluetoothState.isScanning = false;
+    if (!enabled) {
+      this.bluetoothState.devices = this.bluetoothState.devices.map((d) => ({
+        ...d,
+        connected: false,
+      }));
+    }
+    this.notify();
+  }
+
+  public toggleBluetoothEnabled() {
+    this.setBluetoothEnabled(!this.bluetoothState.isEnabled);
+  }
+
+  public scanBluetoothDevices() {
+    if (!this.bluetoothState.isEnabled) return;
+    this.bluetoothState.isScanning = true;
+    this.notify();
+    window.setTimeout(() => {
+      if (!this.bluetoothState.isEnabled) return;
+      this.bluetoothState.isScanning = false;
+      this.bluetoothState.devices = this.bluetoothState.devices.map((d) => ({
+        ...d,
+        rssi: Math.max(-86, Math.min(-38, d.rssi + Math.round((Math.random() - 0.5) * 6))),
+      }));
+      this.notify();
+    }, 900);
+  }
+
+  public pairBluetoothDevice(
+    mac: string,
+    enteredCode: string,
+    expectedCode: string
+  ): { ok: boolean; message: string } {
+    if (!this.bluetoothState.isEnabled) {
+      return { ok: false, message: 'Turn Bluetooth ON to pair a device.' };
+    }
+    const target = this.bluetoothState.devices.find((d) => d.mac === mac);
+    if (!target) {
+      return { ok: false, message: 'Bluetooth device not found.' };
+    }
+    const cleanEntered = enteredCode.trim();
+    const cleanExpected = expectedCode.trim();
+    if (!/^\d{6}$/.test(cleanEntered) || cleanEntered !== cleanExpected) {
+      return {
+        ok: false,
+        message: 'Invalid pairing code. Connection blocked until exact 6-digit passkey is verified.',
+      };
+    }
+    this.bluetoothState.devices = this.bluetoothState.devices.map((d) =>
+      d.mac === mac ? { ...d, paired: true, connected: true } : { ...d, connected: false }
+    );
+    this.notify();
+    return { ok: true, message: `Paired and connected securely to ${target.name}.` };
+  }
+
+  public connectPairedBluetoothDevice(mac: string): { ok: boolean; message: string } {
+    if (!this.bluetoothState.isEnabled) {
+      return { ok: false, message: 'Turn Bluetooth ON first.' };
+    }
+    const target = this.bluetoothState.devices.find((d) => d.mac === mac);
+    if (!target) {
+      return { ok: false, message: 'Device not found.' };
+    }
+    if (!target.paired) {
+      return {
+        ok: false,
+        message: 'Unpaired device blocked. Complete 6-digit pairing verification first.',
+      };
+    }
+    this.bluetoothState.devices = this.bluetoothState.devices.map((d) =>
+      d.mac === mac ? { ...d, connected: true } : { ...d, connected: false }
+    );
+    this.notify();
+    return { ok: true, message: `Connected to ${target.name}.` };
+  }
+
+  public disconnectBluetoothDevice(mac: string) {
+    this.bluetoothState.devices = this.bluetoothState.devices.map((d) =>
+      d.mac === mac ? { ...d, connected: false } : d
+    );
+    this.notify();
+  }
+
+  public unpairBluetoothDevice(mac: string) {
+    this.bluetoothState.devices = this.bluetoothState.devices.map((d) =>
+      d.mac === mac ? { ...d, paired: false, connected: false } : d
+    );
     this.notify();
   }
 

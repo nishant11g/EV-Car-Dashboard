@@ -27,6 +27,7 @@ import { VehicleControlBar } from './components/common/VehicleControlBar';
 import { BootSplashOverlay } from './components/common/BootSplashOverlay';
 import { Flame, Laptop, Cloud, FileCode, X } from 'lucide-react';
 import { useTheme } from './context/ThemeContext';
+import { AaAppId } from './types/telemetry';
 
 type UserIviScreen = 'dashboard' | 'navigation' | 'telemetry' | 'settings' | 'camera' | 'projection';
 type AdminToolScreen = 'none' | 'clouddb' | 'circuit';
@@ -61,6 +62,26 @@ declare global {
       hangUpPhoneCall?: () => boolean;
       sendMediaTransport?: (command: 'PLAY_PAUSE' | 'PLAY' | 'PAUSE' | 'NEXT' | 'PREV') => boolean;
       syncClusterDisplay?: (clusterTheme: string, navLayout: string, colorMode: string) => void;
+      getWifiStateJson?: () => string;
+      setWifiEnabled?: (enabled: boolean) => void;
+      scanWifiNetworks?: () => void;
+      connectWifiSecure?: (ssid: string, password: string, security: string) => void;
+      disconnectWifi?: () => void;
+      getBluetoothStateJson?: () => string;
+      setBluetoothEnabled?: (enabled: boolean) => void;
+      scanBluetoothDevices?: () => void;
+      startBluetoothPairing?: (mac: string) => void;
+      confirmBluetoothPairing?: (mac: string, approved: boolean, code: string) => void;
+      unpairBluetoothDevice?: (mac: string) => void;
+      getPhoneBookSnapshotJson?: () => string;
+      requestPhoneBookSync?: () => void;
+      getWhatsAppSnapshotJson?: () => string;
+      replyWhatsAppChat?: (chatId: string, replyText: string) => boolean;
+      readWhatsAppAloud?: (text: string) => boolean;
+      answerWhatsAppCall?: (callId: string) => boolean;
+      declineWhatsAppCall?: (callId: string) => boolean;
+      isNotificationAccessEnabled?: () => boolean;
+      openNotificationAccessSettings?: () => void;
     };
     IshminClusterBridge?: {
       notifyClusterReady: () => void;
@@ -108,6 +129,11 @@ export default function App() {
 
   // Active IVI Screen on Display 0 (7" DSI Ribbon)
   const [iviScreen, setIviScreen] = useState<UserIviScreen>('dashboard');
+  // Preserves active IVI screen (e.g. 'projection' for AA/CarPlay) across Reverse Camera transitions
+  const screenBeforeReverseRef = useRef<UserIviScreen>('dashboard');
+  // Lifted Android Auto / CarPlay workspace tab & map query so Reverse Camera never resets AA state
+  const [projectionActiveApp, setProjectionActiveApp] = useState<AaAppId>('maps');
+  const [projectionMapQuery, setProjectionMapQuery] = useState<string>('Bengaluru Tech Park, India');
 
   // Re-render on telemetry updates
   const [, setTick] = useState<number>(0);
@@ -166,6 +192,7 @@ export default function App() {
       } else if (detail.type === 'PHONE_USB_AA') {
         if (detail.connected) {
           telemetryService.connectUsbAndroidAuto(detail.deviceName, detail.protocol);
+          setIviScreen('projection');
         } else {
           telemetryService.disconnectProjection();
           setIviScreen((prev) => (prev === 'projection' ? 'dashboard' : prev));
@@ -246,12 +273,20 @@ export default function App() {
     ? isSelfLoaded
     : isSelfLoaded && (!isNativeAndroid || !hasSecondaryDisplay || isClusterLoaded);
 
-  // Auto-switch to Reverse Camera on Gear R
+  // OEM-grade gear-shift IVI behavior:
+  // - Shifting between P, N, and D NEVER exits Android Auto / CarPlay or any active screen.
+  // - Shifting into R saves the currently active screen and overlays the Reverse Camera.
+  // - Leaving R (to N, D, or P) restores the exact screen that was active prior to reversing.
   useEffect(() => {
     if (telemetryService.gear === 'R') {
-      setIviScreen('camera');
+      if (iviScreen !== 'camera') {
+        screenBeforeReverseRef.current = iviScreen;
+        setIviScreen('camera');
+      }
     } else if (iviScreen === 'camera') {
-      setIviScreen('dashboard');
+      const restoreTarget =
+        screenBeforeReverseRef.current === 'camera' ? 'dashboard' : screenBeforeReverseRef.current;
+      setIviScreen(restoreTarget);
     }
   }, [telemetryService.gear, iviScreen]);
 
@@ -394,6 +429,7 @@ export default function App() {
             cockpitClusterTheme={telemetryService.cockpitClusterTheme}
             headlightsOn={headlightsOn}
             autoHeadlightTheme={autoHeadlightTheme}
+            rightPaneAlwaysVisible={telemetryService.rightPaneAlwaysVisible}
             onBack={() => setIviScreen('dashboard')}
             onSetDriveMode={(m) => telemetryService.setDriveMode(m)}
             onSetRegenLevel={(lvl) => telemetryService.setRegenLevel(lvl)}
@@ -402,20 +438,51 @@ export default function App() {
             onToggleAutoHeadlightTheme={() =>
               telemetryService.setAutoHeadlightTheme(!telemetryService.autoHeadlightTheme)
             }
+            onToggleRightPaneAlwaysVisible={() =>
+              telemetryService.setRightPaneAlwaysVisible(!telemetryService.rightPaneAlwaysVisible)
+            }
           />
         );
       case 'camera':
-        return <ReverseCameraScreen onClose={() => setIviScreen('dashboard')} />;
+        return (
+          <ReverseCameraScreen
+            onClose={() => {
+              const restoreTarget =
+                screenBeforeReverseRef.current === 'camera'
+                  ? 'dashboard'
+                  : screenBeforeReverseRef.current;
+              setIviScreen(restoreTarget);
+            }}
+          />
+        );
       case 'projection':
         return (
           <ProjectionScreen
             projection={telemetryService.projection}
+            clusterNavLayout={telemetryService.clusterNavLayout}
+            vehicleSpeedKmh={telemetryService.motorTelemetry.speedKmh}
+            activeApp={projectionActiveApp}
+            onChangeActiveApp={setProjectionActiveApp}
+            mapQuery={projectionMapQuery}
+            onChangeMapQuery={setProjectionMapQuery}
             onBack={() => setIviScreen('dashboard')}
-            onStartCarPlay={() => telemetryService.startCarPlay()}
-            onStartAndroidAuto={() => telemetryService.startAndroidAuto()}
-            onConnectUsbAndroidAuto={() => telemetryService.connectUsbAndroidAuto('Android Smartphone (USB)')}
+            onToggleClusterMaps={() => telemetryService.toggleClusterMaps()}
+            onToggleClusterNavFull={() => telemetryService.toggleClusterNavFull()}
+            onStartCarPlay={() => {
+              setProjectionActiveApp('maps');
+              telemetryService.startCarPlay();
+            }}
+            onStartAndroidAuto={() => {
+              setProjectionActiveApp('maps');
+              telemetryService.startAndroidAuto();
+            }}
+            onConnectUsbAndroidAuto={() => {
+              setProjectionActiveApp('maps');
+              telemetryService.connectUsbAndroidAuto('Android Smartphone (USB)');
+            }}
             onDisconnectProjection={() => {
               handleDisconnectPhoneSession();
+              setProjectionActiveApp('maps');
               setIviScreen('dashboard');
             }}
             onSetProjectionMode={(m) => telemetryService.setProjectionMode(m)}
@@ -428,8 +495,13 @@ export default function App() {
             bms={telemetryService.bms}
             motorTelemetry={telemetryService.motorTelemetry}
             vehicleTrip={telemetryService.vehicleTrip}
+            history={telemetryService.history}
             gear={telemetryService.gear}
             driveMode={telemetryService.driveMode}
+            regenLevel={telemetryService.regenLevel}
+            headlightsOn={headlightsOn}
+            autoHeadlightTheme={autoHeadlightTheme}
+            rightPaneAlwaysVisible={telemetryService.rightPaneAlwaysVisible}
             projection={telemetryService.projection}
             cockpitClusterTheme={telemetryService.cockpitClusterTheme}
             clusterNavLayout={telemetryService.clusterNavLayout}
@@ -440,7 +512,16 @@ export default function App() {
             streamingApp={telemetryService.streamingApp}
             trackIndex={telemetryService.trackIndex}
             isPlayingMedia={telemetryService.isPlayingMedia}
+            onSetDriveMode={(m) => telemetryService.setDriveMode(m)}
+            onSetRegenLevel={(lvl) => telemetryService.setRegenLevel(lvl)}
             onSetCockpitClusterTheme={(t) => telemetryService.setCockpitClusterTheme(t)}
+            onToggleHeadlights={() => telemetryService.toggleHeadlights()}
+            onToggleAutoHeadlightTheme={() =>
+              telemetryService.setAutoHeadlightTheme(!telemetryService.autoHeadlightTheme)
+            }
+            onToggleRightPaneAlwaysVisible={() =>
+              telemetryService.setRightPaneAlwaysVisible(!telemetryService.rightPaneAlwaysVisible)
+            }
             onToggleClusterMaps={() => telemetryService.toggleClusterMaps()}
             onToggleClusterNavFull={() => telemetryService.toggleClusterNavFull()}
             onStepVolume={(d) => telemetryService.stepSystemVolume(d)}
@@ -450,6 +531,7 @@ export default function App() {
             onPrevMedia={handlePrevMedia}
             onSelectFmStation={(i) => telemetryService.setFmStation(i)}
             onSelectStreamingApp={(a) => telemetryService.setStreamingApp(a)}
+            onResetTrip={() => telemetryService.resetTrip()}
             onStartCarPlay={() => telemetryService.startCarPlay()}
             onStartAndroidAuto={() => telemetryService.startAndroidAuto()}
             onDisconnectProjection={handleDisconnectPhoneSession}
@@ -552,48 +634,73 @@ export default function App() {
           <div className="w-full h-full relative overflow-hidden">{renderIviScreen()}</div>
         )}
 
-        {/* WEB BROWSER PREVIEW (No top switcher buttons: shows 7.9" Cluster + 7.0" IVI on dashboard, or full-screen IVI subview when opened) */}
+        {/* WEB BROWSER PREVIEW: Always keep Cluster visible above IVI across ALL full-screen IVI views */}
         {adminScreen === 'none' && !isNativeAndroid && (
-          iviScreen === 'dashboard' ? (
-            <DualDisplayCockpit
-              bms={telemetryService.bms}
-              motorTelemetry={telemetryService.motorTelemetry}
-              vehicleTrip={telemetryService.vehicleTrip}
-              gear={telemetryService.gear}
-              driveMode={telemetryService.driveMode}
-              telltales={telemetryService.telltales}
-              projection={telemetryService.projection}
-              cockpitClusterTheme={telemetryService.cockpitClusterTheme}
-              clusterNavLayout={telemetryService.clusterNavLayout}
-              clusterMapsEnabled={telemetryService.clusterMapsEnabled}
-              systemVolume={telemetryService.systemVolume}
-              isSystemMuted={telemetryService.isSystemMuted}
-              fmStationIndex={telemetryService.fmStationIndex}
-              streamingApp={telemetryService.streamingApp}
-              trackIndex={telemetryService.trackIndex}
-              isFlashing={telemetryService.getIndicatorFlash()}
-              isPlayingMedia={telemetryService.isPlayingMedia}
-              isIviCrashed={telemetryService.isIviCrashed}
-              onSetCockpitClusterTheme={(t) => telemetryService.setCockpitClusterTheme(t)}
-              onToggleClusterMaps={() => telemetryService.toggleClusterMaps()}
-              onToggleClusterNavFull={() => telemetryService.toggleClusterNavFull()}
-              onStepVolume={(d) => telemetryService.stepSystemVolume(d)}
-              onToggleMute={() => telemetryService.toggleSystemMute()}
-              onTogglePlayMedia={handleTogglePlayMedia}
-              onNextMedia={handleNextMedia}
-              onPrevMedia={handlePrevMedia}
-              onSelectFmStation={(i) => telemetryService.setFmStation(i)}
-              onSelectStreamingApp={(a) => telemetryService.setStreamingApp(a)}
-              onStartCarPlay={() => telemetryService.startCarPlay()}
-              onStartAndroidAuto={() => telemetryService.startAndroidAuto()}
-              onDisconnectProjection={handleDisconnectPhoneSession}
-              onNavigateToIviScreen={(screen) => setIviScreen(screen)}
-              onToggleDriveMode={handleToggleDriveMode}
-              onRecoverIvi={() => telemetryService.toggleIviCrash()}
-            />
-          ) : (
-            <div className="w-full h-full relative overflow-hidden">{renderIviScreen()}</div>
-          )
+          <DualDisplayCockpit
+            bms={telemetryService.bms}
+            motorTelemetry={telemetryService.motorTelemetry}
+            vehicleTrip={telemetryService.vehicleTrip}
+            history={telemetryService.history}
+            gear={telemetryService.gear}
+            driveMode={telemetryService.driveMode}
+            regenLevel={telemetryService.regenLevel}
+            headlightsOn={headlightsOn}
+            autoHeadlightTheme={autoHeadlightTheme}
+            rightPaneAlwaysVisible={telemetryService.rightPaneAlwaysVisible}
+            telltales={telemetryService.telltales}
+            projection={telemetryService.projection}
+            cockpitClusterTheme={telemetryService.cockpitClusterTheme}
+            clusterNavLayout={telemetryService.clusterNavLayout}
+            clusterMapsEnabled={telemetryService.clusterMapsEnabled}
+            systemVolume={telemetryService.systemVolume}
+            isSystemMuted={telemetryService.isSystemMuted}
+            fmStationIndex={telemetryService.fmStationIndex}
+            streamingApp={telemetryService.streamingApp}
+            trackIndex={telemetryService.trackIndex}
+            isFlashing={telemetryService.getIndicatorFlash()}
+            isPlayingMedia={telemetryService.isPlayingMedia}
+            isIviCrashed={telemetryService.isIviCrashed}
+            onSetDriveMode={(m) => telemetryService.setDriveMode(m)}
+            onSetRegenLevel={(lvl) => telemetryService.setRegenLevel(lvl)}
+            onSetCockpitClusterTheme={(t) => telemetryService.setCockpitClusterTheme(t)}
+            onToggleHeadlights={() => telemetryService.toggleHeadlights()}
+            onToggleAutoHeadlightTheme={() =>
+              telemetryService.setAutoHeadlightTheme(!telemetryService.autoHeadlightTheme)
+            }
+            onToggleRightPaneAlwaysVisible={() =>
+              telemetryService.setRightPaneAlwaysVisible(!telemetryService.rightPaneAlwaysVisible)
+            }
+            onToggleClusterMaps={() => telemetryService.toggleClusterMaps()}
+            onToggleClusterNavFull={() => telemetryService.toggleClusterNavFull()}
+            onStepVolume={(d) => telemetryService.stepSystemVolume(d)}
+            onToggleMute={() => telemetryService.toggleSystemMute()}
+            onTogglePlayMedia={handleTogglePlayMedia}
+            onNextMedia={handleNextMedia}
+            onPrevMedia={handlePrevMedia}
+            onSelectFmStation={(i) => telemetryService.setFmStation(i)}
+            onSelectStreamingApp={(a) => telemetryService.setStreamingApp(a)}
+            onResetTrip={() => telemetryService.resetTrip()}
+            onStartCarPlay={() => telemetryService.startCarPlay()}
+            onStartAndroidAuto={() => telemetryService.startAndroidAuto()}
+            onDisconnectProjection={handleDisconnectPhoneSession}
+            onNavigateToIviScreen={(screen) => setIviScreen(screen)}
+            onToggleDriveMode={handleToggleDriveMode}
+            onRecoverIvi={() => telemetryService.toggleIviCrash()}
+            iviContent={renderIviScreen()}
+            iviModeLabel={
+              iviScreen === 'projection'
+                ? 'ANDROID AUTO / CARPLAY · FULL IVI'
+                : iviScreen === 'navigation'
+                ? 'NAVIGATION · FULL IVI'
+                : iviScreen === 'settings'
+                ? 'SETTINGS · FULL IVI'
+                : iviScreen === 'telemetry'
+                ? 'TELEMETRY · FULL IVI'
+                : iviScreen === 'camera'
+                ? 'REVERSE CAMERA · FULL IVI'
+                : undefined
+            }
+          />
         )}
       </main>
 
