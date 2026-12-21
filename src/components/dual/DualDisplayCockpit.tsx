@@ -164,12 +164,21 @@ export const DualDisplayCockpit: React.FC<DualDisplayCockpitProps> = ({
             />
             <strong className="text-white tracking-wider">CLUSTER · 7.0&quot; NON-TOUCH (MICRO-HDMI)</strong>
           </div>
-          <span className="font-mono-telemetry text-lime-400">
-            {(COCKPIT_CLUSTER_THEMES.find((t) => t.id === cockpitClusterTheme)?.label || 'Lime Pulse').toUpperCase()} · {clusterNavLayout.toUpperCase()} · v0.3
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="font-mono-telemetry text-[9px] px-1.5 py-0.5 rounded bg-slate-900/80 border border-slate-700 text-cyan-300">
+              {iviRotationDeg === 180 ? '-d 2 lock 3 · 180° SYNC' : '-d 2 lock 1'}
+            </span>
+            <span className="font-mono-telemetry text-lime-400">
+              {(COCKPIT_CLUSTER_THEMES.find((t) => t.id === cockpitClusterTheme)?.label || 'Lime Pulse').toUpperCase()} · {clusterNavLayout.toUpperCase()} · v0.3
+            </span>
+          </div>
         </div>
 
-        <div className="w-full h-[450px] relative">
+        <div
+          className={`w-full h-[450px] relative transition-transform duration-300 ${
+            iviRotationDeg === 180 ? 'rotate-180' : ''
+          }`}
+        >
           <InstrumentCluster
             telltales={telltales}
             bms={bms}

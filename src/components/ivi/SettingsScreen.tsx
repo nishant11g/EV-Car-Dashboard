@@ -240,14 +240,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   />
                   <div className="min-w-0">
                     <div className="text-xs font-gauge font-bold tracking-wide">
-                      SCREEN ROTATION (180°)
+                      DUAL-SCREEN ROTATION (180° IN SYNC)
                     </div>
                     <div
                       className={`text-[10px] ${
                         isLight ? 'text-slate-600' : 'text-slate-400'
                       }`}
                     >
-                      Rotates Raspberry Pi 4B 7&quot; DSI display &amp; touch 180° persistently
+                      IVI -d 0 lock {rpiDevice.primaryLock} · Cluster -d 2 lock {rpiDevice.secondaryLock} (applied on startup &amp; toggle)
                     </div>
                   </div>
                 </div>
@@ -260,7 +260,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       : 'bg-slate-900 border-white/60 text-cyan-300'
                   }`}
                 >
-                  {rpiDevice.rotationDeg}°
+                  {rpiDevice.rotationDeg}° · L{rpiDevice.primaryLock}/L{rpiDevice.secondaryLock}
                 </span>
               </div>
 

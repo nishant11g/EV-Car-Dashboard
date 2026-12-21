@@ -105,7 +105,17 @@ public class MainActivity extends BridgeActivity {
     private final DisplayManager.DisplayListener displayListener = new DisplayManager.DisplayListener() {
         @Override
         public void onDisplayAdded(int displayId) {
-            runOnUiThread(() -> attachSecondaryClusterIfPresent());
+            runOnUiThread(() -> {
+                if (displayId != Display.DEFAULT_DISPLAY) {
+                    EmteriaBootProvisioner.syncDualDisplayRotationNow(
+                        MainActivity.this,
+                        new int[] { displayId },
+                        () -> mainHandler.post(MainActivity.this::attachSecondaryClusterIfPresent)
+                    );
+                } else {
+                    attachSecondaryClusterIfPresent();
+                }
+            });
         }
 
         @Override
@@ -245,22 +255,25 @@ public class MainActivity extends BridgeActivity {
             primaryWebView.addJavascriptInterface(new IshminNativeBridge(), "IshminNativeBridge");
         }
 
-        // Silently provision emteria.OS bootanimation.zip, disable_splash=1, early rotation, and HOME launcher via root
-        try {
-            EmteriaBootProvisioner.provisionIfNeeded(this);
-            EmteriaBootProvisioner.autoEnableExternalDisplays(
-                this,
-                () -> mainHandler.post(this::attachSecondaryClusterIfPresent)
-            );
-        } catch (Exception ignored) {
-            // Never block UI startup
-        }
-
         try {
             displayManager = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
             if (displayManager != null) {
                 displayManager.registerDisplayListener(displayListener, mainHandler);
             }
+        } catch (Exception ignored) {
+            // Never block UI startup
+        }
+
+        // Provision emteria.OS boot & immediately synchronize Display 0 (lock 0|2) + Display 2 & secondary displays (lock 1|3)
+        try {
+            int[] secondaryIds = getDetectedSecondaryDisplayIds();
+            EmteriaBootProvisioner.provisionIfNeeded(this);
+            EmteriaBootProvisioner.autoEnableExternalDisplays(
+                this,
+                secondaryIds,
+                () -> mainHandler.post(this::attachSecondaryClusterIfPresent)
+            );
+            EmteriaBootProvisioner.syncDualDisplayRotationNow(this, secondaryIds, null);
         } catch (Exception ignored) {
             // Never block UI startup
         }
@@ -274,7 +287,10 @@ public class MainActivity extends BridgeActivity {
 
         // Attach secondary 7.9" Micro-HDMI Cluster immediately + cold-boot EDID retries
         attachSecondaryClusterIfPresent();
-        mainHandler.postDelayed(this::attachSecondaryClusterIfPresent, 1200);
+        mainHandler.postDelayed(() -> {
+            EmteriaBootProvisioner.syncDualDisplayRotationNow(this, getDetectedSecondaryDisplayIds(), null);
+            attachSecondaryClusterIfPresent();
+        }, 1200);
         mainHandler.postDelayed(this::attachSecondaryClusterIfPresent, 3500);
         mainHandler.postDelayed(this::attachSecondaryClusterIfPresent, 6500);
 
@@ -586,6 +602,7 @@ public class MainActivity extends BridgeActivity {
             EmteriaBootProvisioner.setScreenRotationDeg(
                 MainActivity.this,
                 normalized,
+                getDetectedSecondaryDisplayIds(),
                 () -> mainHandler.post(MainActivity.this::dispatchRpiDeviceConfigEvent)
             );
             return true;
@@ -627,17 +644,48 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    private int[] getDetectedSecondaryDisplayIds() {
+        if (displayManager == null) {
+            return new int[0];
+        }
+        try {
+            Display[] allDisplays = displayManager.getDisplays();
+            if (allDisplays == null || allDisplays.length == 0) {
+                return new int[0];
+            }
+            int count = 0;
+            for (Display d : allDisplays) {
+                if (d != null && d.getDisplayId() != Display.DEFAULT_DISPLAY) {
+                    count++;
+                }
+            }
+            int[] ids = new int[count];
+            int idx = 0;
+            for (Display d : allDisplays) {
+                if (d != null && d.getDisplayId() != Display.DEFAULT_DISPLAY) {
+                    ids[idx++] = d.getDisplayId();
+                }
+            }
+            return ids;
+        } catch (Exception ignored) {
+            return new int[0];
+        }
+    }
+
     private String buildRpiDeviceConfigJson() {
         try {
+            int rotDeg = EmteriaBootProvisioner.getSavedScreenRotationDeg(this);
             JSONObject obj = new JSONObject();
             obj.put("isRaspberryPiAndroid", true);
-            obj.put("rotationDeg", EmteriaBootProvisioner.getSavedScreenRotationDeg(this));
+            obj.put("rotationDeg", rotDeg);
+            obj.put("primaryLock", EmteriaBootProvisioner.getPrimaryUserRotationLock(rotDeg));
+            obj.put("secondaryLock", EmteriaBootProvisioner.getSecondaryUserRotationLock(rotDeg));
             obj.put("autoLaunchOnPowerOn", true);
             obj.put("deviceModel", Build.MODEL != null ? Build.MODEL : "Raspberry Pi 4B");
             obj.put("androidVersion", Build.VERSION.RELEASE != null ? Build.VERSION.RELEASE : "16");
             return obj.toString();
         } catch (Exception e) {
-            return "{\"isRaspberryPiAndroid\":true,\"rotationDeg\":0,\"autoLaunchOnPowerOn\":true}";
+            return "{\"isRaspberryPiAndroid\":true,\"rotationDeg\":0,\"primaryLock\":0,\"secondaryLock\":1,\"autoLaunchOnPowerOn\":true}";
         }
     }
 
@@ -1207,6 +1255,11 @@ public class MainActivity extends BridgeActivity {
         }
         dismissClusterPresentation();
         isSecondaryClusterReady = false;
+        EmteriaBootProvisioner.syncDualDisplayRotationNow(
+            this,
+            new int[] { targetDisplay.getDisplayId() },
+            null
+        );
         try {
             clusterPresentation = new ClusterPresentation(
                 this,

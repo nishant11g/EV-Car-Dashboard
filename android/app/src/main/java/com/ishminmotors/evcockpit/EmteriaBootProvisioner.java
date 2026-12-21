@@ -13,19 +13,16 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Ishmin Motors EV Cockpit v0.3 — Automated emteria.OS (Raspberry Pi 4B) Root Boot, Rotation & Power Provisioner.
- * Runs silently on a background thread when root (su/sushell) is available:
- *   1. Installs bundled Fiery Run bootanimation.zip to /oem/media/bootanimation.zip (+ /data/local fallback).
- *   2. Configures Raspberry Pi /boot/config.txt (disable_splash=1, avoid_warnings=1, boot_delay=0, initial_turbo=30,
- *      lcd_rotate=0|2) and cmdline.txt for instant power-on boot with zero rainbow/console delay.
- *   3. Sets com.ishminmotors.evcockpit/.MainActivity as the persistent Android HOME kiosk launcher,
- *      disables lockscreen, and installs /data/init.d scripts to launch immediately upon power restoration.
- *   4. Applies live & persistent 0° / 180° Raspberry Pi 4B screen rotation (wm user-rotation + user_rotation + lcd_rotate).
- *   5. Executes safe microSD-synced Raspberry Pi 4B shutdown (`sync` + `svc power shutdown` / `poweroff`).
+ * Ishmin Motors EV Cockpit v0.3 — Automated emteria.OS (Raspberry Pi 4B) Root Boot, Dual-Display Rotation & Power Provisioner.
+ * Synchronizes Primary Display 0 (7" DSI IVI) and Secondary Display 2 + detected secondary displays (Cluster):
+ *   - 0° Normal:  Primary Display 0 -> lock 0  |  Secondary Display 2 (+ detected) -> lock 1
+ *   - 180° Flip:  Primary Display 0 -> lock 2  |  Secondary Display 2 (+ detected) -> lock 3
  */
 public final class EmteriaBootProvisioner {
 
@@ -63,9 +60,27 @@ public final class EmteriaBootProvisioner {
         }
     }
 
+    public static int getPrimaryUserRotationLock(int rotationDeg) {
+        return (rotationDeg == 180) ? 2 : 0;
+    }
+
+    public static int getSecondaryUserRotationLock(int rotationDeg) {
+        return (rotationDeg == 180) ? 3 : 1;
+    }
+
     public static void setScreenRotationDeg(Context context, int degrees, Runnable onCompleted) {
+        setScreenRotationDeg(context, degrees, null, onCompleted);
+    }
+
+    public static void setScreenRotationDeg(
+        Context context,
+        int degrees,
+        int[] detectedSecondaryDisplayIds,
+        Runnable onCompleted
+    ) {
         final int normalized = (degrees == 180) ? 180 : 0;
-        final int androidUserRotation = (normalized == 180) ? 2 : 0;
+        final int primaryLock = getPrimaryUserRotationLock(normalized);
+        final int secondaryLock = getSecondaryUserRotationLock(normalized);
         try {
             getDevicePrefs(context).edit().putInt(KEY_SCREEN_ROTATION_DEG, normalized).commit();
         } catch (Exception e) {
@@ -76,7 +91,11 @@ public final class EmteriaBootProvisioner {
             try {
                 String rootShell = findRootShellBinary();
                 if (rootShell != null) {
-                    String script = buildApplyRotationScript(androidUserRotation);
+                    String script = buildApplyRotationScript(
+                        primaryLock,
+                        secondaryLock,
+                        detectedSecondaryDisplayIds
+                    );
                     runRootScript(rootShell, script);
                 }
             } catch (Exception e) {
@@ -89,9 +108,47 @@ public final class EmteriaBootProvisioner {
         });
     }
 
+    /**
+     * Immediately applies synchronized rotation to Display 0 (lock 0|2) and Display 2 + any
+     * detected secondary displays (lock 1|3) in a single atomic root shell invocation.
+     */
+    public static void syncDualDisplayRotationNow(
+        Context context,
+        int[] detectedSecondaryDisplayIds,
+        Runnable onCompleted
+    ) {
+        final int savedDeg = getSavedScreenRotationDeg(context);
+        final int primaryLock = getPrimaryUserRotationLock(savedDeg);
+        final int secondaryLock = getSecondaryUserRotationLock(savedDeg);
+        EXECUTOR.execute(() -> {
+            try {
+                String rootShell = findRootShellBinary();
+                if (rootShell != null) {
+                    StringBuilder sb = new StringBuilder();
+                    appendDualDisplayRotationCommands(
+                        sb,
+                        primaryLock,
+                        secondaryLock,
+                        detectedSecondaryDisplayIds
+                    );
+                    sb.append("exit 0\n");
+                    runRootScript(rootShell, sb.toString());
+                }
+            } catch (Exception e) {
+                Log.d(TAG, "Dual-display sync rotation skipped: " + e.getMessage());
+            } finally {
+                if (onCompleted != null) {
+                    onCompleted.run();
+                }
+            }
+        });
+    }
+
     public static void ensureInstantAutoLaunchOnPowerOn(Context context, Runnable onCompleted) {
         final Context appContext = context.getApplicationContext();
-        final int androidUserRotation = getSavedScreenRotationDeg(appContext) == 180 ? 2 : 0;
+        final int savedDeg = getSavedScreenRotationDeg(appContext);
+        final int primaryLock = getPrimaryUserRotationLock(savedDeg);
+        final int secondaryLock = getSecondaryUserRotationLock(savedDeg);
         EXECUTOR.execute(() -> {
             try {
                 String rootShell = findRootShellBinary();
@@ -100,7 +157,7 @@ public final class EmteriaBootProvisioner {
                     String zipPath = (cachedZip != null && cachedZip.exists())
                         ? cachedZip.getAbsolutePath()
                         : "";
-                    String script = buildProvisioningScript(zipPath, androidUserRotation);
+                    String script = buildProvisioningScript(zipPath, primaryLock, secondaryLock);
                     runRootScript(rootShell, script);
                 }
             } catch (Exception e) {
@@ -120,13 +177,15 @@ public final class EmteriaBootProvisioner {
      */
     public static void shutdownDevice(Context context, Runnable onFallbackNeeded) {
         final Context appContext = context.getApplicationContext();
-        final int androidUserRotation = getSavedScreenRotationDeg(appContext) == 180 ? 2 : 0;
+        final int savedDeg = getSavedScreenRotationDeg(appContext);
+        final int primaryLock = getPrimaryUserRotationLock(savedDeg);
+        final int secondaryLock = getSecondaryUserRotationLock(savedDeg);
         EXECUTOR.execute(() -> {
             boolean executed = false;
             try {
                 String rootShell = findRootShellBinary();
                 if (rootShell != null) {
-                    String script = buildShutdownScript(androidUserRotation);
+                    String script = buildShutdownScript(primaryLock, secondaryLock);
                     executed = runRootScript(rootShell, script);
                 }
             } catch (Exception e) {
@@ -163,12 +222,14 @@ public final class EmteriaBootProvisioner {
                     ? cachedZip.getAbsolutePath()
                     : "";
 
-                int androidUserRotation = getSavedScreenRotationDeg(appContext) == 180 ? 2 : 0;
-                String script = buildProvisioningScript(zipPath, androidUserRotation);
+                int savedDeg = getSavedScreenRotationDeg(appContext);
+                int primaryLock = getPrimaryUserRotationLock(savedDeg);
+                int secondaryLock = getSecondaryUserRotationLock(savedDeg);
+                String script = buildProvisioningScript(zipPath, primaryLock, secondaryLock);
                 boolean ok = runRootScript(rootShell, script);
                 if (ok) {
                     prefs.edit().putLong(KEY_PROVISIONED_VERSION, currentVersion).apply();
-                    Log.i(TAG, "Successfully provisioned emteria.OS boot & instant power-on for v" + currentVersion);
+                    Log.i(TAG, "Successfully provisioned emteria.OS dual-display boot for v" + currentVersion);
                 } else {
                     Log.w(TAG, "Root boot provisioning script returned non-zero exit code.");
                 }
@@ -180,15 +241,29 @@ public final class EmteriaBootProvisioner {
 
     /**
      * Automatically approves/enables any connected secondary Micro-HDMI display on Android 15/16
-     * (emteria.OS) and applies the persisted 0°/180° screen rotation.
+     * (emteria.OS) and applies synchronized rotation across Display 0 and Display 2 + detected secondary displays.
      */
     public static void autoEnableExternalDisplays(Context context, Runnable onCompleted) {
-        final int androidUserRotation = getSavedScreenRotationDeg(context) == 180 ? 2 : 0;
+        autoEnableExternalDisplays(context, null, onCompleted);
+    }
+
+    public static void autoEnableExternalDisplays(
+        Context context,
+        int[] detectedSecondaryDisplayIds,
+        Runnable onCompleted
+    ) {
+        final int savedDeg = getSavedScreenRotationDeg(context);
+        final int primaryLock = getPrimaryUserRotationLock(savedDeg);
+        final int secondaryLock = getSecondaryUserRotationLock(savedDeg);
         EXECUTOR.execute(() -> {
             try {
                 String rootShell = findRootShellBinary();
                 if (rootShell != null) {
-                    String script = buildAutoEnableExternalDisplayScript(androidUserRotation);
+                    String script = buildAutoEnableExternalDisplayScript(
+                        primaryLock,
+                        secondaryLock,
+                        detectedSecondaryDisplayIds
+                    );
                     runRootScript(rootShell, script);
                 }
             } catch (Exception e) {
@@ -201,12 +276,54 @@ public final class EmteriaBootProvisioner {
         });
     }
 
-    private static String buildAutoEnableExternalDisplayScript(int userRotation) {
-        StringBuilder sb = new StringBuilder();
+    /**
+     * Emits a single atomic shell sequence rotating Primary Display 0 (lock 0|2) and
+     * Secondary Display 2 + any dynamically detected non-zero secondary display IDs (lock 1|3) in sync.
+     */
+    private static void appendDualDisplayRotationCommands(
+        StringBuilder sb,
+        int primaryLock,
+        int secondaryLock,
+        int[] detectedSecondaryDisplayIds
+    ) {
         sb.append("settings put system accelerometer_rotation 0 2>/dev/null || true\n");
-        sb.append("settings put system user_rotation ").append(userRotation).append(" 2>/dev/null || true\n");
-        sb.append("wm user-rotation lock ").append(userRotation).append(" 2>/dev/null || true\n");
-        sb.append("wm user-rotation -d 0 lock ").append(userRotation).append(" 2>/dev/null || true\n");
+        sb.append("settings put system user_rotation ").append(primaryLock).append(" 2>/dev/null || true\n");
+        sb.append("wm user-rotation -d 0 lock ").append(primaryLock)
+            .append(" 2>/dev/null || wm user-rotation lock ").append(primaryLock)
+            .append(" 2>/dev/null || true\n");
+
+        // Always rotate Display 2 explicitly (matches `adb shell wm user-rotation -d 2 lock 1|3`)
+        sb.append("wm user-rotation -d 2 lock ").append(secondaryLock).append(" 2>/dev/null || true\n");
+
+        // Also rotate any live secondary display IDs discovered from Android DisplayManager
+        Set<Integer> extraIds = new LinkedHashSet<>();
+        if (detectedSecondaryDisplayIds != null) {
+            for (int id : detectedSecondaryDisplayIds) {
+                if (id > 0 && id != 2) {
+                    extraIds.add(id);
+                }
+            }
+        }
+        for (int id : extraIds) {
+            sb.append("wm user-rotation -d ").append(id).append(" lock ").append(secondaryLock)
+                .append(" 2>/dev/null || true\n");
+        }
+
+        // Also detect any non-zero displays via `cmd display get-displays` and keep them rotated in sync
+        sb.append("SEC_IDS=$(cmd display get-displays 2>/dev/null | sed -n 's/.*Display id \\([0-9][0-9]*\\).*/\\1/p')\n");
+        sb.append("for sid in $SEC_IDS; do\n");
+        sb.append("  if [ \"$sid\" != \"0\" ] && [ \"$sid\" != \"2\" ]; then\n");
+        sb.append("    wm user-rotation -d \"$sid\" lock ").append(secondaryLock).append(" 2>/dev/null || true\n");
+        sb.append("  fi\n");
+        sb.append("done\n");
+    }
+
+    private static String buildAutoEnableExternalDisplayScript(
+        int primaryLock,
+        int secondaryLock,
+        int[] detectedSecondaryDisplayIds
+    ) {
+        StringBuilder sb = new StringBuilder();
         sb.append("setprop persist.sys.display.enable_on_connect 1 2>/dev/null || true\n");
         sb.append("settings put secure mirror_built_in_display 1 2>/dev/null || true\n");
         sb.append("settings put global force_desktop_mode_on_external_displays 0 2>/dev/null || true\n");
@@ -217,29 +334,32 @@ public final class EmteriaBootProvisioner {
         sb.append("    cmd display enable-display \"$id\" 2>/dev/null || true\n");
         sb.append("  fi\n");
         sb.append("done\n");
+        appendDualDisplayRotationCommands(sb, primaryLock, secondaryLock, detectedSecondaryDisplayIds);
         sb.append("exit 0\n");
         return sb.toString();
     }
 
-    private static String buildApplyRotationScript(int userRotation) {
+    private static String buildApplyRotationScript(
+        int primaryLock,
+        int secondaryLock,
+        int[] detectedSecondaryDisplayIds
+    ) {
         StringBuilder sb = new StringBuilder();
-        sb.append("settings put system accelerometer_rotation 0 2>/dev/null || true\n");
-        sb.append("settings put system user_rotation ").append(userRotation).append(" 2>/dev/null || true\n");
-        sb.append("wm user-rotation lock ").append(userRotation).append(" 2>/dev/null || true\n");
-        sb.append("wm user-rotation -d 0 lock ").append(userRotation).append(" 2>/dev/null || true\n");
-        appendBootConfigUpdate(sb, userRotation);
-        appendInitScriptsUpdate(sb, userRotation);
+        appendDualDisplayRotationCommands(sb, primaryLock, secondaryLock, detectedSecondaryDisplayIds);
+        appendBootConfigUpdate(sb, primaryLock);
+        appendInitScriptsUpdate(sb, primaryLock, secondaryLock);
         sb.append("sync\n");
         sb.append("exit 0\n");
         return sb.toString();
     }
 
-    private static String buildShutdownScript(int userRotation) {
+    private static String buildShutdownScript(int primaryLock, int secondaryLock) {
         StringBuilder sb = new StringBuilder();
-        // Guarantee instant HOME launcher & saved rotation before powering down
+        // Guarantee instant HOME launcher & saved synchronized dual-display rotation before powering down
         sb.append("cmd package set-home-activity com.ishminmotors.evcockpit/.MainActivity 2>/dev/null || true\n");
         sb.append("locksettings set-disabled true 2>/dev/null || true\n");
-        sb.append("settings put system user_rotation ").append(userRotation).append(" 2>/dev/null || true\n");
+        sb.append("settings put system user_rotation ").append(primaryLock).append(" 2>/dev/null || true\n");
+        appendInitScriptsUpdate(sb, primaryLock, secondaryLock);
         sb.append("sync\n");
         sb.append("sync\n");
         // Clean Android PowerManager shutdown first, falling back to Linux poweroff
@@ -324,7 +444,7 @@ public final class EmteriaBootProvisioner {
         }
     }
 
-    private static void appendBootConfigUpdate(StringBuilder sb, int userRotation) {
+    private static void appendBootConfigUpdate(StringBuilder sb, int primaryLock) {
         sb.append("BOOT_DIR=\"\"\n");
         sb.append("TEMP_MOUNTED=0\n");
         sb.append("for d in /boot /mnt/boot /mnt/vendor/boot; do\n");
@@ -353,9 +473,9 @@ public final class EmteriaBootProvisioner {
         sb.append("      printf 'boot_delay=0\\ninitial_turbo=30\\n' >> \"$CFG\"\n");
         sb.append("    fi\n");
         sb.append("    if grep -Eq '^[[:space:]]*lcd_rotate=' \"$CFG\"; then\n");
-        sb.append("      sed -i 's/^[[:space:]]*lcd_rotate=.*/lcd_rotate=").append(userRotation).append("/' \"$CFG\" 2>/dev/null || true\n");
+        sb.append("      sed -i 's/^[[:space:]]*lcd_rotate=.*/lcd_rotate=").append(primaryLock).append("/' \"$CFG\" 2>/dev/null || true\n");
         sb.append("    else\n");
-        sb.append("      printf 'lcd_rotate=").append(userRotation).append("\\n' >> \"$CFG\"\n");
+        sb.append("      printf 'lcd_rotate=").append(primaryLock).append("\\n' >> \"$CFG\"\n");
         sb.append("    fi\n");
         sb.append("  fi\n");
         sb.append("  CMD=\"$BOOT_DIR/cmdline.txt\"\n");
@@ -371,7 +491,7 @@ public final class EmteriaBootProvisioner {
         sb.append("fi\n");
     }
 
-    private static void appendInitScriptsUpdate(StringBuilder sb, int userRotation) {
+    private static void appendInitScriptsUpdate(StringBuilder sb, int primaryLock, int secondaryLock) {
         sb.append("mkdir -p /data/init.d 2>/dev/null || true\n");
         sb.append("cat << 'EARLYEOF' > /data/init.d/01-ishmin-rotate-early.sh\n");
         sb.append("#!/system/bin/sh\n");
@@ -381,8 +501,14 @@ public final class EmteriaBootProvisioner {
         sb.append("(\n");
         sb.append("  for i in 1 2 3 4 5 6 7 8 9 10; do\n");
         sb.append("    settings put system accelerometer_rotation 0 2>/dev/null\n");
-        sb.append("    settings put system user_rotation ").append(userRotation).append(" 2>/dev/null\n");
-        sb.append("    wm user-rotation lock ").append(userRotation).append(" 2>/dev/null && break\n");
+        sb.append("    settings put system user_rotation ").append(primaryLock).append(" 2>/dev/null\n");
+        sb.append("    wm user-rotation -d 0 lock ").append(primaryLock).append(" 2>/dev/null || wm user-rotation lock ").append(primaryLock).append(" 2>/dev/null\n");
+        sb.append("    wm user-rotation -d 2 lock ").append(secondaryLock).append(" 2>/dev/null\n");
+        sb.append("    SEC_IDS=$(cmd display get-displays 2>/dev/null | sed -n 's/.*Display id \\([0-9][0-9]*\\).*/\\1/p')\n");
+        sb.append("    for sid in $SEC_IDS; do\n");
+        sb.append("      if [ \"$sid\" != \"0\" ] && [ \"$sid\" != \"2\" ]; then wm user-rotation -d \"$sid\" lock ").append(secondaryLock).append(" 2>/dev/null; fi\n");
+        sb.append("    done\n");
+        sb.append("    if [ \"$i\" -ge 4 ]; then break; fi\n");
         sb.append("    sleep 1\n");
         sb.append("  done\n");
         sb.append(") &\n");
@@ -396,9 +522,9 @@ public final class EmteriaBootProvisioner {
         sb.append("# Exec: ready\n");
         sb.append("### END INIT INFO\n");
         sb.append("settings put system accelerometer_rotation 0 2>/dev/null || true\n");
-        sb.append("settings put system user_rotation ").append(userRotation).append(" 2>/dev/null || true\n");
-        sb.append("wm user-rotation lock ").append(userRotation).append(" 2>/dev/null || true\n");
-        sb.append("wm user-rotation -d 0 lock ").append(userRotation).append(" 2>/dev/null || true\n");
+        sb.append("settings put system user_rotation ").append(primaryLock).append(" 2>/dev/null || true\n");
+        sb.append("wm user-rotation -d 0 lock ").append(primaryLock).append(" 2>/dev/null || wm user-rotation lock ").append(primaryLock).append(" 2>/dev/null || true\n");
+        sb.append("wm user-rotation -d 2 lock ").append(secondaryLock).append(" 2>/dev/null || true\n");
         sb.append("setprop persist.sys.display.enable_on_connect 1 2>/dev/null || true\n");
         sb.append("settings put secure mirror_built_in_display 1 2>/dev/null || true\n");
         sb.append("settings put global force_desktop_mode_on_external_displays 0 2>/dev/null || true\n");
@@ -407,12 +533,16 @@ public final class EmteriaBootProvisioner {
         sb.append("cmd package set-home-activity com.ishminmotors.evcockpit/.MainActivity 2>/dev/null || true\n");
         sb.append("am start -n com.ishminmotors.evcockpit/.MainActivity --ez from_boot true 2>/dev/null || true\n");
         sb.append("for attempt in 1 2 3; do\n");
-        sb.append("  settings put system accelerometer_rotation 0 2>/dev/null || true\n");
-        sb.append("  settings put system user_rotation ").append(userRotation).append(" 2>/dev/null || true\n");
-        sb.append("  wm user-rotation lock ").append(userRotation).append(" 2>/dev/null || true\n");
         sb.append("  IDS=$(cmd display get-displays 2>/dev/null | sed -n 's/.*Display id \\([0-9][0-9]*\\).*/\\1/p')\n");
         sb.append("  for id in $IDS 1 2 3 4; do\n");
         sb.append("    if [ \"$id\" != \"0\" ]; then cmd display enable-display \"$id\" 2>/dev/null || true; fi\n");
+        sb.append("  done\n");
+        sb.append("  settings put system accelerometer_rotation 0 2>/dev/null || true\n");
+        sb.append("  settings put system user_rotation ").append(primaryLock).append(" 2>/dev/null || true\n");
+        sb.append("  wm user-rotation -d 0 lock ").append(primaryLock).append(" 2>/dev/null || wm user-rotation lock ").append(primaryLock).append(" 2>/dev/null || true\n");
+        sb.append("  wm user-rotation -d 2 lock ").append(secondaryLock).append(" 2>/dev/null || true\n");
+        sb.append("  for sid in $IDS; do\n");
+        sb.append("    if [ \"$sid\" != \"0\" ] && [ \"$sid\" != \"2\" ]; then wm user-rotation -d \"$sid\" lock ").append(secondaryLock).append(" 2>/dev/null || true; fi\n");
         sb.append("  done\n");
         sb.append("  sleep 2\n");
         sb.append("done\n");
@@ -421,7 +551,7 @@ public final class EmteriaBootProvisioner {
         sb.append("chown root:root /data/init.d/99-ishmin-auto-display.sh 2>/dev/null || true\n");
     }
 
-    private static String buildProvisioningScript(String cachedZipPath, int userRotation) {
+    private static String buildProvisioningScript(String cachedZipPath, int primaryLock, int secondaryLock) {
         StringBuilder sb = new StringBuilder();
         // 1. Install Fiery Run bootanimation.zip on emteria.OS (/data/local + /oem/media) with SELinux restorecon
         if (cachedZipPath != null && !cachedZipPath.isEmpty()) {
@@ -441,18 +571,14 @@ public final class EmteriaBootProvisioner {
         }
 
         // 2. Configure Raspberry Pi 4B /boot/config.txt & cmdline.txt for instant boot & saved rotation
-        appendBootConfigUpdate(sb, userRotation);
+        appendBootConfigUpdate(sb, primaryLock);
 
         // 3. Set Ishmin EV Cockpit as the persistent default Android HOME kiosk launcher & skip lockscreen
         sb.append("cmd package set-home-activity com.ishminmotors.evcockpit/.MainActivity 2>/dev/null || true\n");
         sb.append("locksettings set-disabled true 2>/dev/null || true\n");
         sb.append("settings put system screen_off_timeout 2147483647 2>/dev/null || true\n");
 
-        // 4. Lock display orientation to saved userRotation (0 or 2=180°), auto-enable external display, and install /data/init.d boot scripts
-        sb.append("settings put system accelerometer_rotation 0 2>/dev/null || true\n");
-        sb.append("settings put system user_rotation ").append(userRotation).append(" 2>/dev/null || true\n");
-        sb.append("wm user-rotation lock ").append(userRotation).append(" 2>/dev/null || true\n");
-        sb.append("wm user-rotation -d 0 lock ").append(userRotation).append(" 2>/dev/null || true\n");
+        // 4. Enable external displays & lock dual-display rotation in sync (Primary 0|2, Secondary 1|3)
         sb.append("setprop persist.sys.display.enable_on_connect 1 2>/dev/null || true\n");
         sb.append("settings put secure mirror_built_in_display 1 2>/dev/null || true\n");
         sb.append("settings put global force_desktop_mode_on_external_displays 0 2>/dev/null || true\n");
@@ -463,7 +589,8 @@ public final class EmteriaBootProvisioner {
         sb.append("for id in $IDS 1 2 3 4; do\n");
         sb.append("  if [ \"$id\" != \"0\" ]; then cmd display enable-display \"$id\" 2>/dev/null || true; fi\n");
         sb.append("done\n");
-        appendInitScriptsUpdate(sb, userRotation);
+        appendDualDisplayRotationCommands(sb, primaryLock, secondaryLock, null);
+        appendInitScriptsUpdate(sb, primaryLock, secondaryLock);
         sb.append("sync\n");
         sb.append("exit 0\n");
         return sb.toString();

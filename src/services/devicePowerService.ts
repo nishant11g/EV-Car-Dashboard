@@ -12,6 +12,8 @@ export type DevicePowerState = 'RUNNING' | 'SHUTTING_DOWN' | 'POWERED_OFF';
 
 export interface RpiDeviceState {
   rotationDeg: RpiScreenRotationDeg;
+  primaryLock: 0 | 2;
+  secondaryLock: 1 | 3;
   powerState: DevicePowerState;
   autoLaunchOnPowerOn: boolean;
   isNativeAndroid: boolean;
@@ -50,6 +52,8 @@ class DevicePowerService {
 
     this.state = {
       rotationDeg: initialRotation,
+      primaryLock: initialRotation === 180 ? 2 : 0,
+      secondaryLock: initialRotation === 180 ? 3 : 1,
       powerState: 'RUNNING',
       autoLaunchOnPowerOn: true,
       isNativeAndroid: isNative,
@@ -71,6 +75,8 @@ class DevicePowerService {
         this.state = {
           ...this.state,
           rotationDeg: deg,
+          primaryLock: deg === 180 ? 2 : 0,
+          secondaryLock: deg === 180 ? 3 : 1,
           autoLaunchOnPowerOn: detail.autoLaunchOnPowerOn ?? true,
           deviceModel: detail.deviceModel || this.state.deviceModel,
           androidVersion: detail.androidVersion || this.state.androidVersion,
@@ -102,13 +108,17 @@ class DevicePowerService {
 
   public setScreenRotation(degrees: RpiScreenRotationDeg): void {
     const normalized: RpiScreenRotationDeg = degrees === 180 ? 180 : 0;
+    const primaryLock: 0 | 2 = normalized === 180 ? 2 : 0;
+    const secondaryLock: 1 | 3 = normalized === 180 ? 3 : 1;
     this.state = {
       ...this.state,
       rotationDeg: normalized,
+      primaryLock,
+      secondaryLock,
       statusMessage:
         normalized === 180
-          ? 'Display rotated 180° (saved for instant boot on RPi 4B).'
-          : 'Display set to 0° standard orientation (saved on RPi 4B).',
+          ? 'Both screens rotated 180° in sync (IVI -d 0 lock 2 · Cluster -d 2 lock 3).'
+          : 'Both screens set to normal orientation in sync (IVI -d 0 lock 0 · Cluster -d 2 lock 1).',
     };
     try {
       localStorage.setItem(STORAGE_KEY_ROTATION, String(normalized));
