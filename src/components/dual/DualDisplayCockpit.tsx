@@ -35,6 +35,7 @@ interface DualDisplayCockpitProps {
   regenLevel: RegenLevel;
   headlightsOn: boolean;
   autoHeadlightTheme: boolean;
+  topBarAlwaysVisible: boolean;
   leftPaneAlwaysVisible: boolean;
   rightPaneAlwaysVisible: boolean;
   telltales: TelltaleState;
@@ -55,6 +56,7 @@ interface DualDisplayCockpitProps {
   onSetCockpitClusterTheme: (theme: CockpitClusterTheme) => void;
   onToggleHeadlights: () => void;
   onToggleAutoHeadlightTheme: () => void;
+  onToggleTopBarAlwaysVisible: () => void;
   onToggleLeftPaneAlwaysVisible: () => void;
   onToggleRightPaneAlwaysVisible: () => void;
   onToggleClusterMaps: () => void;
@@ -91,6 +93,7 @@ export const DualDisplayCockpit: React.FC<DualDisplayCockpitProps> = ({
   regenLevel,
   headlightsOn,
   autoHeadlightTheme,
+  topBarAlwaysVisible,
   leftPaneAlwaysVisible,
   rightPaneAlwaysVisible,
   telltales,
@@ -111,6 +114,7 @@ export const DualDisplayCockpit: React.FC<DualDisplayCockpitProps> = ({
   onSetCockpitClusterTheme,
   onToggleHeadlights,
   onToggleAutoHeadlightTheme,
+  onToggleTopBarAlwaysVisible,
   onToggleLeftPaneAlwaysVisible,
   onToggleRightPaneAlwaysVisible,
   onToggleClusterMaps,
@@ -252,6 +256,7 @@ export const DualDisplayCockpit: React.FC<DualDisplayCockpitProps> = ({
               regenLevel={regenLevel}
               headlightsOn={headlightsOn}
               autoHeadlightTheme={autoHeadlightTheme}
+              topBarAlwaysVisible={topBarAlwaysVisible}
               leftPaneAlwaysVisible={leftPaneAlwaysVisible}
               rightPaneAlwaysVisible={rightPaneAlwaysVisible}
               projection={projection}
@@ -269,6 +274,7 @@ export const DualDisplayCockpit: React.FC<DualDisplayCockpitProps> = ({
               onSetCockpitClusterTheme={onSetCockpitClusterTheme}
               onToggleHeadlights={onToggleHeadlights}
               onToggleAutoHeadlightTheme={onToggleAutoHeadlightTheme}
+              onToggleTopBarAlwaysVisible={onToggleTopBarAlwaysVisible}
               onToggleLeftPaneAlwaysVisible={onToggleLeftPaneAlwaysVisible}
               onToggleRightPaneAlwaysVisible={onToggleRightPaneAlwaysVisible}
               onToggleClusterMaps={onToggleClusterMaps}

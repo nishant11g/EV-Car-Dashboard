@@ -59,6 +59,8 @@ import {
   PanelTop,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 
 interface PhoneCallState {
@@ -88,6 +90,7 @@ interface IviDashboardProps {
   regenLevel: RegenLevel;
   headlightsOn: boolean;
   autoHeadlightTheme: boolean;
+  topBarAlwaysVisible: boolean;
   leftPaneAlwaysVisible: boolean;
   rightPaneAlwaysVisible: boolean;
   projection: ProjectionStatus;
@@ -105,6 +108,7 @@ interface IviDashboardProps {
   onSetCockpitClusterTheme: (theme: CockpitClusterTheme) => void;
   onToggleHeadlights: () => void;
   onToggleAutoHeadlightTheme: () => void;
+  onToggleTopBarAlwaysVisible: () => void;
   onToggleLeftPaneAlwaysVisible: () => void;
   onToggleRightPaneAlwaysVisible: () => void;
   onToggleClusterMaps: () => void;
@@ -157,6 +161,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
   regenLevel,
   headlightsOn,
   autoHeadlightTheme,
+  topBarAlwaysVisible,
   leftPaneAlwaysVisible,
   rightPaneAlwaysVisible,
   projection,
@@ -173,6 +178,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
   onSetCockpitClusterTheme,
   onToggleHeadlights,
   onToggleAutoHeadlightTheme,
+  onToggleTopBarAlwaysVisible,
   onToggleLeftPaneAlwaysVisible,
   onToggleRightPaneAlwaysVisible,
   onToggleClusterMaps,
@@ -193,6 +199,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
 
   const [centerFocus, setCenterFocus] = useState<CenterFocusItem>('home');
   const [swapInitialTab, setSwapInitialTab] = useState<'swap' | 'range_ext'>('swap');
+  const [topBarOpen, setTopBarOpen] = useState<boolean>(false);
   const [leftPaneOpen, setLeftPaneOpen] = useState<boolean>(false);
   const [rightPaneOpen, setRightPaneOpen] = useState<boolean>(false);
   const [fullScreenItem, setFullScreenItem] = useState<'none' | 'battery' | 'fm' | 'phone' | 'temp'>('none');
@@ -275,6 +282,9 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
 
   const selectCenterItem = (item: CenterFocusItem) => {
     setCenterFocus(item);
+    if (!topBarAlwaysVisible) {
+      setTopBarOpen(false);
+    }
     if (!leftPaneAlwaysVisible) {
       setLeftPaneOpen(false);
     }
@@ -897,7 +907,120 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
     </div>
   );
 
-  // ==================== MAIN 7.9" IVI SHELL: 10% LEFT (SLIDE-IN OR PINNED) | CENTER | 10% RIGHT (SLIDE-IN OR PINNED) ====================
+  // ==================== REUSABLE TOP BAR (VOLUME + DARK/LIGHT + LIVE TIME & DATE) ====================
+  const renderTopBar = () => (
+    <header
+      className={`px-3 py-1.5 rounded-2xl border flex flex-col gap-1 shrink-0 ${tileBase}`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => onStepVolume(5)}
+          className={`flex items-center gap-1 px-2 py-1 rounded-xl border text-xs font-gauge font-bold shrink-0 ${
+            isLight
+              ? 'bg-[#eae9e3] border-black text-slate-900 hover:bg-[#dfded7]'
+              : 'border-white hover:bg-sky-500/10'
+          }`}
+          title="Increase Volume"
+        >
+          <Volume2 className="w-3.5 h-3.5 text-sky-500" />
+          <Plus className="w-3.5 h-3.5" />
+        </button>
+
+        <div className="flex-1 flex items-center gap-2 min-w-0">
+          <div
+            className={`flex-1 h-2 rounded-full overflow-hidden ${
+              isLight ? 'bg-[#d8d7d0]' : 'bg-slate-800'
+            }`}
+          >
+            <div
+              className={`h-full rounded-full transition-all ${
+                isSystemMuted ? 'bg-rose-500' : 'bg-sky-500'
+              }`}
+              style={{ width: `${isSystemMuted ? 0 : systemVolume}%` }}
+            />
+          </div>
+          <span className="font-mono-telemetry text-[11px] font-bold tabular-nums w-9 text-right shrink-0">
+            {isSystemMuted ? 'MUTE' : `${systemVolume}%`}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => onStepVolume(-5)}
+            className={`p-1.5 rounded-xl border ${
+              isLight
+                ? 'bg-[#eae9e3] border-black text-slate-900 hover:bg-[#dfded7]'
+                : 'border-white hover:bg-sky-500/10'
+            }`}
+            title="Decrease Volume"
+          >
+            <Minus className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={onToggleMute}
+            className={`p-1.5 rounded-xl border transition-colors ${
+              isSystemMuted
+                ? isLight
+                  ? 'bg-rose-600 text-white border-black'
+                  : 'bg-rose-600 text-white border-white'
+                : isLight
+                ? 'bg-[#eae9e3] border-black text-slate-900 hover:bg-rose-100'
+                : 'border-white hover:bg-rose-500/10'
+            }`}
+            title={isSystemMuted ? 'Unmute' : 'Mute'}
+          >
+            <VolumeX className="w-3.5 h-3.5" />
+          </button>
+
+          {/* Rounded Icon-Only Dark / Light Button */}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+            className={`w-7 h-7 rounded-full border flex items-center justify-center shrink-0 transition-all ml-0.5 ${
+              isLight
+                ? 'bg-slate-900 text-amber-300 border-black hover:bg-slate-800'
+                : 'bg-[#f5f4ef] text-slate-900 border-white hover:bg-[#e8e7e1]'
+            }`}
+            title={isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+          >
+            {isLight ? (
+              <Moon className="w-3.5 h-3.5" />
+            ) : (
+              <Sun className="w-3.5 h-3.5 text-amber-500" />
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* Sub-row: Live Time (left) · Optional Connected Phone Pill (center) · Live Date (right) */}
+      <div className="flex items-center justify-between text-[11px] font-mono-telemetry leading-none pt-0.5">
+        <span className="font-bold tabular-nums">{formatTopTime(now)}</span>
+        {isPhoneConnected ? (
+          <button
+            type="button"
+            onClick={() => onNavigateTo('projection')}
+            className={`flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-gauge font-bold truncate max-w-[55%] ${
+              isLight
+                ? 'bg-emerald-100 text-emerald-800 border border-emerald-500'
+                : 'bg-emerald-950/70 text-emerald-300 border border-emerald-500/60'
+            }`}
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+            <span className="truncate">{connectedPhoneName} · Connected</span>
+          </button>
+        ) : (
+          <span className="text-[10px] opacity-60 font-gauge tracking-wider">ISHMIN IVI</span>
+        )}
+        <span className="font-bold tabular-nums opacity-85">{formatTopDate(now)}</span>
+      </div>
+    </header>
+  );
+
+  // ==================== MAIN 7.9" IVI SHELL: TOP / LEFT / RIGHT SLIDERS OR PINNED ====================
   return (
     <div
       className={`relative w-full h-full flex gap-2 p-2 select-none font-sans overflow-hidden transition-colors duration-200 ${
@@ -920,11 +1043,13 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
           </aside>
         ))}
 
-      {/* Unified Click-Outside Backdrop when either Slide-In Pane is open */}
-      {((!leftPaneAlwaysVisible && leftPaneOpen && centerFocus !== 'swap') ||
+      {/* Unified Click-Outside Backdrop when any Slide-In Pane or Top Bar is open */}
+      {((!topBarAlwaysVisible && topBarOpen) ||
+        (!leftPaneAlwaysVisible && leftPaneOpen && centerFocus !== 'swap') ||
         (!rightPaneAlwaysVisible && rightPaneOpen)) && (
         <div
           onClick={() => {
+            setTopBarOpen(false);
             setLeftPaneOpen(false);
             setRightPaneOpen(false);
           }}
@@ -934,116 +1059,18 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
 
       {/* ==================== CENTER COLUMN (COVERS LEFT + CENTER WHEN SWAP HUB OPEN) ==================== */}
       <div className="flex-1 min-w-0 flex flex-col gap-2 min-h-0 relative">
-        {/* TOP BAR (ALWAYS VISIBLE): Volume + Slider - Mute | Dark/Light Icon | Live Time & Date */}
-        <header
-          className={`px-3 py-1.5 rounded-2xl border flex flex-col gap-1 shrink-0 ${tileBase}`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => onStepVolume(5)}
-              className={`flex items-center gap-1 px-2 py-1 rounded-xl border text-xs font-gauge font-bold shrink-0 ${
-                isLight
-                  ? 'bg-[#eae9e3] border-black text-slate-900 hover:bg-[#dfded7]'
-                  : 'border-white hover:bg-sky-500/10'
-              }`}
-              title="Increase Volume"
-            >
-              <Volume2 className="w-3.5 h-3.5 text-sky-500" />
-              <Plus className="w-3.5 h-3.5" />
-            </button>
-
-            <div className="flex-1 flex items-center gap-2 min-w-0">
-              <div
-                className={`flex-1 h-2 rounded-full overflow-hidden ${
-                  isLight ? 'bg-[#d8d7d0]' : 'bg-slate-800'
-                }`}
-              >
-                <div
-                  className={`h-full rounded-full transition-all ${
-                    isSystemMuted ? 'bg-rose-500' : 'bg-sky-500'
-                  }`}
-                  style={{ width: `${isSystemMuted ? 0 : systemVolume}%` }}
-                />
-              </div>
-              <span className="font-mono-telemetry text-[11px] font-bold tabular-nums w-9 text-right shrink-0">
-                {isSystemMuted ? 'MUTE' : `${systemVolume}%`}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => onStepVolume(-5)}
-                className={`p-1.5 rounded-xl border ${
-                  isLight
-                    ? 'bg-[#eae9e3] border-black text-slate-900 hover:bg-[#dfded7]'
-                    : 'border-white hover:bg-sky-500/10'
-                }`}
-                title="Decrease Volume"
-              >
-                <Minus className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={onToggleMute}
-                className={`p-1.5 rounded-xl border transition-colors ${
-                  isSystemMuted
-                    ? isLight
-                      ? 'bg-rose-600 text-white border-black'
-                      : 'bg-rose-600 text-white border-white'
-                    : isLight
-                    ? 'bg-[#eae9e3] border-black text-slate-900 hover:bg-rose-100'
-                    : 'border-white hover:bg-rose-500/10'
-                }`}
-                title={isSystemMuted ? 'Unmute' : 'Mute'}
-              >
-                <VolumeX className="w-3.5 h-3.5" />
-              </button>
-
-              {/* Rounded Icon-Only Dark / Light Button */}
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
-                className={`w-7 h-7 rounded-full border flex items-center justify-center shrink-0 transition-all ml-0.5 ${
-                  isLight
-                    ? 'bg-slate-900 text-amber-300 border-black hover:bg-slate-800'
-                    : 'bg-[#f5f4ef] text-slate-900 border-white hover:bg-[#e8e7e1]'
-                }`}
-                title={isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
-              >
-                {isLight ? (
-                  <Moon className="w-3.5 h-3.5" />
-                ) : (
-                  <Sun className="w-3.5 h-3.5 text-amber-500" />
-                )}
-              </button>
-            </div>
+        {/* TOP BAR: DOCKED ALWAYS VISIBLE OR SLIDE-DOWN DRAWER */}
+        {topBarAlwaysVisible ? (
+          renderTopBar()
+        ) : (
+          <div
+            className={`absolute top-0 left-0 right-0 z-40 transition-transform duration-200 ease-out ${
+              topBarOpen ? 'translate-y-0' : '-translate-y-[130%] pointer-events-none'
+            }`}
+          >
+            {renderTopBar()}
           </div>
-
-          {/* Sub-row: Live Time (left) · Optional Connected Phone Pill (center) · Live Date (right) */}
-          <div className="flex items-center justify-between text-[11px] font-mono-telemetry leading-none pt-0.5">
-            <span className="font-bold tabular-nums">{formatTopTime(now)}</span>
-            {isPhoneConnected ? (
-              <button
-                type="button"
-                onClick={() => onNavigateTo('projection')}
-                className={`flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-gauge font-bold truncate max-w-[55%] ${
-                  isLight
-                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-500'
-                    : 'bg-emerald-950/70 text-emerald-300 border border-emerald-500/60'
-                }`}
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-                <span className="truncate">{connectedPhoneName} · Connected</span>
-              </button>
-            ) : (
-              <span className="text-[10px] opacity-60 font-gauge tracking-wider">ISHMIN IVI</span>
-            )}
-            <span className="font-bold tabular-nums opacity-85">{formatTopDate(now)}</span>
-          </div>
-        </header>
+        )}
 
         {/* CENTER CONSOLE VIEWPORT */}
         <section
@@ -1073,14 +1100,16 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
               </button>
             )}
 
-          {/* 1. HOME SCREEN — Ishmin Logo + Speed (Tapping toggles minimized Slide-In Side Panes) */}
+          {/* 1. HOME SCREEN — Ishmin Logo + Speed (Tapping toggles minimized Slide-In Top/Side Bars) */}
           {centerFocus === 'home' && (
             <div
               onClick={() => {
                 const anyMinimizedOpen =
+                  (!topBarAlwaysVisible && topBarOpen) ||
                   (!leftPaneAlwaysVisible && leftPaneOpen) ||
                   (!rightPaneAlwaysVisible && rightPaneOpen);
                 const nextOpen = !anyMinimizedOpen;
+                if (!topBarAlwaysVisible) setTopBarOpen(nextOpen);
                 if (!leftPaneAlwaysVisible) setLeftPaneOpen(nextOpen);
                 if (!rightPaneAlwaysVisible) setRightPaneOpen(nextOpen);
               }}
@@ -1495,7 +1524,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
             </div>
           )}
 
-          {/* 8. EMBEDDED SETTINGS IN CENTER CONSOLE (with Maximize button & Left/Right Pane visibility toggles) */}
+          {/* 8. EMBEDDED SETTINGS IN CENTER CONSOLE (with Maximize button & Top/Left/Right Pane visibility toggles) */}
           {centerFocus === 'settings' && (
             <div className="flex-1 min-h-0 overflow-hidden">
               <SettingsScreen
@@ -1505,6 +1534,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                 cockpitClusterTheme={cockpitClusterTheme}
                 headlightsOn={headlightsOn}
                 autoHeadlightTheme={autoHeadlightTheme}
+                topBarAlwaysVisible={topBarAlwaysVisible}
                 leftPaneAlwaysVisible={leftPaneAlwaysVisible}
                 rightPaneAlwaysVisible={rightPaneAlwaysVisible}
                 onBack={() => setCenterFocus('home')}
@@ -1514,6 +1544,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                 onSetCockpitClusterTheme={onSetCockpitClusterTheme}
                 onToggleHeadlights={onToggleHeadlights}
                 onToggleAutoHeadlightTheme={onToggleAutoHeadlightTheme}
+                onToggleTopBarAlwaysVisible={onToggleTopBarAlwaysVisible}
                 onToggleLeftPaneAlwaysVisible={onToggleLeftPaneAlwaysVisible}
                 onToggleRightPaneAlwaysVisible={onToggleRightPaneAlwaysVisible}
               />
@@ -1532,6 +1563,30 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                 onAbortToHome={() => setCenterFocus('home')}
               />
             </div>
+          )}
+
+          {/* Top-Edge Pull Handle for Slide-Down Top Bar (visible whenever Top Bar auto-hide mode is active) */}
+          {!topBarAlwaysVisible && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setTopBarOpen((prev) => !prev);
+              }}
+              aria-label={topBarOpen ? 'Hide Top Bar' : 'Open Top Bar'}
+              title={topBarOpen ? 'Hide Top Bar' : 'Slide Down Top Bar'}
+              className={`absolute top-0 left-1/2 -translate-x-1/2 z-30 w-16 h-5 rounded-b-xl border-x border-b flex items-center justify-center transition-all shadow-md ${
+                isLight
+                  ? 'bg-[#eae9e3] border-black text-slate-900 hover:bg-[#dfded7]'
+                  : 'bg-[#0e1526] border-white text-cyan-300 hover:bg-slate-800'
+              }`}
+            >
+              {topBarOpen ? (
+                <ChevronUp className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" />
+              )}
+            </button>
           )}
 
           {/* Left-Edge Pull Handle for Slide-In Left Pane (visible whenever Left Pane auto-hide mode is active) */}

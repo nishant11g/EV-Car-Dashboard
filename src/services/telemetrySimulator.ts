@@ -84,6 +84,7 @@ class TelemetryService {
   public clusterNavLayout: ClusterNavLayout = 'Standard';
   public clusterMapsEnabled: boolean = false;
   public autoHeadlightTheme: boolean = true;
+  public topBarAlwaysVisible: boolean = false;
   public leftPaneAlwaysVisible: boolean = false;
   public rightPaneAlwaysVisible: boolean = false;
 
@@ -417,6 +418,10 @@ class TelemetryService {
       if (savedHeadlights === 'true') {
         this.telltales.lowBeam = true;
       }
+      const savedTopBarAlways = localStorage.getItem('ishmin_top_bar_always_visible');
+      if (savedTopBarAlways === 'true') {
+        this.topBarAlwaysVisible = true;
+      }
       const savedLeftPaneAlways = localStorage.getItem('ishmin_left_pane_always_visible');
       if (savedLeftPaneAlways === 'true') {
         this.leftPaneAlwaysVisible = true;
@@ -463,6 +468,9 @@ class TelemetryService {
           this.notify();
         } else if (e.key === 'ishmin_auto_headlight_theme') {
           this.autoHeadlightTheme = e.newValue !== 'false';
+          this.notify();
+        } else if (e.key === 'ishmin_top_bar_always_visible') {
+          this.topBarAlwaysVisible = e.newValue === 'true';
           this.notify();
         } else if (e.key === 'ishmin_left_pane_always_visible') {
           this.leftPaneAlwaysVisible = e.newValue === 'true';
@@ -797,6 +805,16 @@ class TelemetryService {
     this.autoHeadlightTheme = enabled;
     try {
       localStorage.setItem('ishmin_auto_headlight_theme', String(enabled));
+    } catch {
+      // ignore
+    }
+    this.notify();
+  }
+
+  public setTopBarAlwaysVisible(alwaysVisible: boolean) {
+    this.topBarAlwaysVisible = alwaysVisible;
+    try {
+      localStorage.setItem('ishmin_top_bar_always_visible', String(alwaysVisible));
     } catch {
       // ignore
     }

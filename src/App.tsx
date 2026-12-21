@@ -447,6 +447,7 @@ export default function App() {
             cockpitClusterTheme={telemetryService.cockpitClusterTheme}
             headlightsOn={headlightsOn}
             autoHeadlightTheme={autoHeadlightTheme}
+            topBarAlwaysVisible={telemetryService.topBarAlwaysVisible}
             leftPaneAlwaysVisible={telemetryService.leftPaneAlwaysVisible}
             rightPaneAlwaysVisible={telemetryService.rightPaneAlwaysVisible}
             onBack={() => setIviScreen('dashboard')}
@@ -456,6 +457,9 @@ export default function App() {
             onToggleHeadlights={() => telemetryService.toggleHeadlights()}
             onToggleAutoHeadlightTheme={() =>
               telemetryService.setAutoHeadlightTheme(!telemetryService.autoHeadlightTheme)
+            }
+            onToggleTopBarAlwaysVisible={() =>
+              telemetryService.setTopBarAlwaysVisible(!telemetryService.topBarAlwaysVisible)
             }
             onToggleLeftPaneAlwaysVisible={() =>
               telemetryService.setLeftPaneAlwaysVisible(!telemetryService.leftPaneAlwaysVisible)
@@ -523,6 +527,7 @@ export default function App() {
             regenLevel={telemetryService.regenLevel}
             headlightsOn={headlightsOn}
             autoHeadlightTheme={autoHeadlightTheme}
+            topBarAlwaysVisible={telemetryService.topBarAlwaysVisible}
             leftPaneAlwaysVisible={telemetryService.leftPaneAlwaysVisible}
             rightPaneAlwaysVisible={telemetryService.rightPaneAlwaysVisible}
             projection={telemetryService.projection}
@@ -541,6 +546,9 @@ export default function App() {
             onToggleHeadlights={() => telemetryService.toggleHeadlights()}
             onToggleAutoHeadlightTheme={() =>
               telemetryService.setAutoHeadlightTheme(!telemetryService.autoHeadlightTheme)
+            }
+            onToggleTopBarAlwaysVisible={() =>
+              telemetryService.setTopBarAlwaysVisible(!telemetryService.topBarAlwaysVisible)
             }
             onToggleLeftPaneAlwaysVisible={() =>
               telemetryService.setLeftPaneAlwaysVisible(!telemetryService.leftPaneAlwaysVisible)
@@ -718,6 +726,7 @@ export default function App() {
             regenLevel={telemetryService.regenLevel}
             headlightsOn={headlightsOn}
             autoHeadlightTheme={autoHeadlightTheme}
+            topBarAlwaysVisible={telemetryService.topBarAlwaysVisible}
             leftPaneAlwaysVisible={telemetryService.leftPaneAlwaysVisible}
             rightPaneAlwaysVisible={telemetryService.rightPaneAlwaysVisible}
             telltales={telemetryService.telltales}
@@ -739,6 +748,9 @@ export default function App() {
             onToggleHeadlights={() => telemetryService.toggleHeadlights()}
             onToggleAutoHeadlightTheme={() =>
               telemetryService.setAutoHeadlightTheme(!telemetryService.autoHeadlightTheme)
+            }
+            onToggleTopBarAlwaysVisible={() =>
+              telemetryService.setTopBarAlwaysVisible(!telemetryService.topBarAlwaysVisible)
             }
             onToggleLeftPaneAlwaysVisible={() =>
               telemetryService.setLeftPaneAlwaysVisible(!telemetryService.leftPaneAlwaysVisible)

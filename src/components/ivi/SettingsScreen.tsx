@@ -26,6 +26,7 @@ import {
   Sliders,
   Lightbulb,
   Maximize2,
+  PanelTop,
   PanelLeft,
   PanelRight,
   RotateCw,
@@ -42,6 +43,7 @@ interface SettingsScreenProps {
   cockpitClusterTheme: CockpitClusterTheme;
   headlightsOn: boolean;
   autoHeadlightTheme: boolean;
+  topBarAlwaysVisible?: boolean;
   leftPaneAlwaysVisible?: boolean;
   rightPaneAlwaysVisible?: boolean;
   embedded?: boolean;
@@ -52,6 +54,7 @@ interface SettingsScreenProps {
   onSetCockpitClusterTheme: (theme: CockpitClusterTheme) => void;
   onToggleHeadlights: () => void;
   onToggleAutoHeadlightTheme: () => void;
+  onToggleTopBarAlwaysVisible?: () => void;
   onToggleLeftPaneAlwaysVisible?: () => void;
   onToggleRightPaneAlwaysVisible?: () => void;
 }
@@ -62,6 +65,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   cockpitClusterTheme,
   headlightsOn,
   autoHeadlightTheme,
+  topBarAlwaysVisible = false,
   leftPaneAlwaysVisible = false,
   rightPaneAlwaysVisible = false,
   embedded = false,
@@ -72,6 +76,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onSetCockpitClusterTheme,
   onToggleHeadlights,
   onToggleAutoHeadlightTheme,
+  onToggleTopBarAlwaysVisible,
   onToggleLeftPaneAlwaysVisible,
   onToggleRightPaneAlwaysVisible,
 }) => {
@@ -568,6 +573,59 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 </button>
               </div>
             </div>
+
+            {/* Top Bar Visibility Setting (Slide-In vs Always Visible) */}
+            {onToggleTopBarAlwaysVisible && (
+              <div
+                className={`mt-2.5 p-3 rounded-xl border flex items-center justify-between gap-2 ${
+                  isLight
+                    ? 'bg-[#eae9e3] border-black text-slate-900'
+                    : 'bg-[#070b14] border-white/70 text-slate-100'
+                }`}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <PanelTop
+                    className={`w-4 h-4 shrink-0 ${
+                      topBarAlwaysVisible
+                        ? isLight
+                          ? 'text-sky-600'
+                          : 'text-cyan-400'
+                        : isLight
+                        ? 'text-slate-600'
+                        : 'text-slate-400'
+                    }`}
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs font-gauge font-bold tracking-wide">
+                      IVI TOP BAR DISPLAY
+                    </div>
+                    <div
+                      className={`text-[10px] ${
+                        isLight ? 'text-slate-600' : 'text-slate-400'
+                      }`}
+                    >
+                      {topBarAlwaysVisible
+                        ? 'Pinned always visible (top volume & clock bar)'
+                        : 'Auto-hide slide-down on top edge handle or Home tap'}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  onClick={onToggleTopBarAlwaysVisible}
+                  className={`px-3 py-1.5 rounded-lg border text-[10px] font-gauge font-bold shrink-0 transition-colors ${
+                    topBarAlwaysVisible
+                      ? isLight
+                        ? 'bg-[#a6e62e] border-black text-slate-950'
+                        : 'bg-[#b8f23c] border-white text-slate-950'
+                      : isLight
+                      ? 'bg-[#f5f4ef] border-black text-slate-800 hover:bg-[#e1e0d9]'
+                      : 'bg-slate-900 border-white/60 text-slate-300 hover:bg-slate-800'
+                  }`}
+                >
+                  {topBarAlwaysVisible ? 'ALWAYS VISIBLE' : 'SLIDE-IN'}
+                </button>
+              </div>
+            )}
 
             {/* Left Pane Visibility Setting (Slide-In vs Always Visible) */}
             {onToggleLeftPaneAlwaysVisible && (
