@@ -84,6 +84,7 @@ class TelemetryService {
   public clusterNavLayout: ClusterNavLayout = 'Standard';
   public clusterMapsEnabled: boolean = false;
   public autoHeadlightTheme: boolean = true;
+  public leftPaneAlwaysVisible: boolean = false;
   public rightPaneAlwaysVisible: boolean = false;
 
   // System Volume (Always visible on top of IVI Center Screen)
@@ -416,6 +417,10 @@ class TelemetryService {
       if (savedHeadlights === 'true') {
         this.telltales.lowBeam = true;
       }
+      const savedLeftPaneAlways = localStorage.getItem('ishmin_left_pane_always_visible');
+      if (savedLeftPaneAlways === 'true') {
+        this.leftPaneAlwaysVisible = true;
+      }
       const savedRightPaneAlways = localStorage.getItem('ishmin_right_pane_always_visible');
       if (savedRightPaneAlways === 'true') {
         this.rightPaneAlwaysVisible = true;
@@ -458,6 +463,9 @@ class TelemetryService {
           this.notify();
         } else if (e.key === 'ishmin_auto_headlight_theme') {
           this.autoHeadlightTheme = e.newValue !== 'false';
+          this.notify();
+        } else if (e.key === 'ishmin_left_pane_always_visible') {
+          this.leftPaneAlwaysVisible = e.newValue === 'true';
           this.notify();
         } else if (e.key === 'ishmin_right_pane_always_visible') {
           this.rightPaneAlwaysVisible = e.newValue === 'true';
@@ -789,6 +797,16 @@ class TelemetryService {
     this.autoHeadlightTheme = enabled;
     try {
       localStorage.setItem('ishmin_auto_headlight_theme', String(enabled));
+    } catch {
+      // ignore
+    }
+    this.notify();
+  }
+
+  public setLeftPaneAlwaysVisible(alwaysVisible: boolean) {
+    this.leftPaneAlwaysVisible = alwaysVisible;
+    try {
+      localStorage.setItem('ishmin_left_pane_always_visible', String(alwaysVisible));
     } catch {
       // ignore
     }

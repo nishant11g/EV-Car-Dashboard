@@ -88,6 +88,7 @@ interface IviDashboardProps {
   regenLevel: RegenLevel;
   headlightsOn: boolean;
   autoHeadlightTheme: boolean;
+  leftPaneAlwaysVisible: boolean;
   rightPaneAlwaysVisible: boolean;
   projection: ProjectionStatus;
   cockpitClusterTheme: CockpitClusterTheme;
@@ -104,6 +105,7 @@ interface IviDashboardProps {
   onSetCockpitClusterTheme: (theme: CockpitClusterTheme) => void;
   onToggleHeadlights: () => void;
   onToggleAutoHeadlightTheme: () => void;
+  onToggleLeftPaneAlwaysVisible: () => void;
   onToggleRightPaneAlwaysVisible: () => void;
   onToggleClusterMaps: () => void;
   onToggleClusterNavFull: () => void;
@@ -155,6 +157,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
   regenLevel,
   headlightsOn,
   autoHeadlightTheme,
+  leftPaneAlwaysVisible,
   rightPaneAlwaysVisible,
   projection,
   cockpitClusterTheme,
@@ -170,6 +173,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
   onSetCockpitClusterTheme,
   onToggleHeadlights,
   onToggleAutoHeadlightTheme,
+  onToggleLeftPaneAlwaysVisible,
   onToggleRightPaneAlwaysVisible,
   onToggleClusterMaps,
   onToggleClusterNavFull,
@@ -189,6 +193,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
 
   const [centerFocus, setCenterFocus] = useState<CenterFocusItem>('home');
   const [swapInitialTab, setSwapInitialTab] = useState<'swap' | 'range_ext'>('swap');
+  const [leftPaneOpen, setLeftPaneOpen] = useState<boolean>(false);
   const [rightPaneOpen, setRightPaneOpen] = useState<boolean>(false);
   const [fullScreenItem, setFullScreenItem] = useState<'none' | 'battery' | 'fm' | 'phone' | 'temp'>('none');
   const [now, setNow] = useState<Date>(() => new Date());
@@ -270,6 +275,9 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
 
   const selectCenterItem = (item: CenterFocusItem) => {
     setCenterFocus(item);
+    if (!leftPaneAlwaysVisible) {
+      setLeftPaneOpen(false);
+    }
     if (!rightPaneAlwaysVisible) {
       setRightPaneOpen(false);
     }
@@ -794,106 +802,134 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
     </div>
   );
 
-  // ==================== MAIN 7.9" IVI SHELL: 10% LEFT | 80-90% CENTER | 10% RIGHT (SLIDE-IN OR PINNED) ====================
+  // ==================== REUSABLE 10% LEFT PANE CONTENT (NAV / FM PLAYER / PHONE) ====================
+  const renderLeftPaneTiles = () => (
+    <div className="w-full h-full flex flex-col gap-2 min-h-0">
+      {/* 1. NAV Button (Icon Only) */}
+      <button
+        type="button"
+        onClick={() => selectCenterItem('navigation')}
+        title={isAndroidAuto ? 'Google Maps (AA)' : isCarPlay ? 'Apple Maps (CarPlay)' : 'Navigation'}
+        aria-label="Navigation"
+        className={`relative flex-1 rounded-2xl border flex flex-col items-center justify-center transition-all min-h-0 ${
+          centerFocus === 'navigation' ? tileActive : tileBase
+        }`}
+      >
+        {isPhoneConnected && (
+          <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+        )}
+        <div
+          className={`w-9 h-9 rounded-full flex items-center justify-center ${
+            isPhoneConnected
+              ? 'bg-emerald-600 text-white'
+              : isLight
+              ? 'bg-sky-600 text-white'
+              : 'bg-cyan-500 text-slate-950'
+          }`}
+        >
+          <Navigation className="w-5 h-5" />
+        </div>
+      </button>
+
+      {/* 2. FM / Small Player (Compact Icon + Frequency Number + Play/Pause Button) */}
+      <div
+        onClick={() => selectCenterItem('fm')}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') selectCenterItem('fm');
+        }}
+        title={isPhoneConnected ? `${streamingApp} Player` : `FM ${activeFm.freqMhz} MHz`}
+        className={`flex-[1.2] rounded-2xl border flex flex-col items-center justify-center gap-1.5 px-1 cursor-pointer transition-all min-h-0 ${
+          centerFocus === 'fm' ? tileActive : tileBase
+        }`}
+      >
+        {isPhoneConnected ? (
+          <Music className="w-5 h-5 text-emerald-500 shrink-0" />
+        ) : (
+          <Radio className="w-5 h-5 text-sky-500 shrink-0" />
+        )}
+        {!isPhoneConnected && (
+          <span className="font-gauge text-xs font-bold tabular-nums leading-none">
+            {activeFm.freqMhz}
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onTogglePlayMedia();
+          }}
+          aria-label={isPlayingMedia ? 'Pause audio' : 'Play audio'}
+          className="w-7 h-7 rounded-full bg-sky-600 hover:bg-sky-500 text-white flex items-center justify-center shrink-0"
+        >
+          {isPlayingMedia ? (
+            <Pause className="w-3.5 h-3.5" />
+          ) : (
+            <Play className="w-3.5 h-3.5 ml-0.5" />
+          )}
+        </button>
+      </div>
+
+      {/* 3. Call / Phone Button (Icon Only) */}
+      <button
+        type="button"
+        onClick={() => selectCenterItem('phone')}
+        title={isPhoneConnected ? `Phone · ${connectedPhoneName}` : 'Phone'}
+        aria-label="Phone"
+        className={`relative flex-1 rounded-2xl border flex items-center justify-center transition-all min-h-0 ${
+          centerFocus === 'phone' ? tileActive : tileBase
+        }`}
+      >
+        {isPhoneConnected && (
+          <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+        )}
+        <Phone
+          className={`w-6 h-6 ${
+            callState.callState !== 'IDLE'
+              ? 'text-emerald-500 animate-bounce'
+              : isPhoneConnected
+              ? 'text-emerald-500'
+              : ''
+          }`}
+        />
+      </button>
+    </div>
+  );
+
+  // ==================== MAIN 7.9" IVI SHELL: 10% LEFT (SLIDE-IN OR PINNED) | CENTER | 10% RIGHT (SLIDE-IN OR PINNED) ====================
   return (
     <div
       className={`relative w-full h-full flex gap-2 p-2 select-none font-sans overflow-hidden transition-colors duration-200 ${
         isLight ? 'bg-[#ecebe6] text-slate-900' : 'bg-[#070b14] text-white'
       }`}
     >
-      {/* ==================== LEFT PANE (10% WIDTH, COVERED WHEN SWAP HUB IS OPEN) ==================== */}
-      {centerFocus !== 'swap' && (
-        <aside className="w-[10%] min-w-[66px] max-w-[100px] shrink-0 flex flex-col gap-2 min-h-0 z-20">
-        {/* 1. NAV Button (Icon Only) */}
-        <button
-          type="button"
-          onClick={() => selectCenterItem('navigation')}
-          title={isAndroidAuto ? 'Google Maps (AA)' : isCarPlay ? 'Apple Maps (CarPlay)' : 'Navigation'}
-          aria-label="Navigation"
-          className={`relative flex-1 rounded-2xl border flex flex-col items-center justify-center transition-all min-h-0 ${
-            centerFocus === 'navigation' ? tileActive : tileBase
-          }`}
-        >
-          {isPhoneConnected && (
-            <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-          )}
-          <div
-            className={`w-9 h-9 rounded-full flex items-center justify-center ${
-              isPhoneConnected
-                ? 'bg-emerald-600 text-white'
-                : isLight
-                ? 'bg-sky-600 text-white'
-                : 'bg-cyan-500 text-slate-950'
+      {/* ==================== LEFT PANE (10% WIDTH): DOCKED ALWAYS VISIBLE OR SLIDE-IN DRAWER ==================== */}
+      {centerFocus !== 'swap' &&
+        (leftPaneAlwaysVisible ? (
+          <aside className="w-[10%] min-w-[66px] max-w-[100px] shrink-0 min-h-0 z-20">
+            {renderLeftPaneTiles()}
+          </aside>
+        ) : (
+          <aside
+            className={`absolute top-2 bottom-2 left-2 w-[10%] min-w-[68px] max-w-[104px] z-40 transition-transform duration-200 ease-out ${
+              leftPaneOpen ? 'translate-x-0' : '-translate-x-[120%] pointer-events-none'
             }`}
           >
-            <Navigation className="w-5 h-5" />
-          </div>
-        </button>
+            {renderLeftPaneTiles()}
+          </aside>
+        ))}
 
-        {/* 2. FM / Small Player (Compact Icon + Frequency Number + Play/Pause Button) */}
+      {/* Unified Click-Outside Backdrop when either Slide-In Pane is open */}
+      {((!leftPaneAlwaysVisible && leftPaneOpen && centerFocus !== 'swap') ||
+        (!rightPaneAlwaysVisible && rightPaneOpen)) && (
         <div
-          onClick={() => selectCenterItem('fm')}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') selectCenterItem('fm');
+          onClick={() => {
+            setLeftPaneOpen(false);
+            setRightPaneOpen(false);
           }}
-          title={isPhoneConnected ? `${streamingApp} Player` : `FM ${activeFm.freqMhz} MHz`}
-          className={`flex-[1.2] rounded-2xl border flex flex-col items-center justify-center gap-1.5 px-1 cursor-pointer transition-all min-h-0 ${
-            centerFocus === 'fm' ? tileActive : tileBase
-          }`}
-        >
-          {isPhoneConnected ? (
-            <Music className="w-5 h-5 text-emerald-500 shrink-0" />
-          ) : (
-            <Radio className="w-5 h-5 text-sky-500 shrink-0" />
-          )}
-          {!isPhoneConnected && (
-            <span className="font-gauge text-xs font-bold tabular-nums leading-none">
-              {activeFm.freqMhz}
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onTogglePlayMedia();
-            }}
-            aria-label={isPlayingMedia ? 'Pause audio' : 'Play audio'}
-            className="w-7 h-7 rounded-full bg-sky-600 hover:bg-sky-500 text-white flex items-center justify-center shrink-0"
-          >
-            {isPlayingMedia ? (
-              <Pause className="w-3.5 h-3.5" />
-            ) : (
-              <Play className="w-3.5 h-3.5 ml-0.5" />
-            )}
-          </button>
-        </div>
-
-        {/* 3. Call / Phone Button (Icon Only) */}
-        <button
-          type="button"
-          onClick={() => selectCenterItem('phone')}
-          title={isPhoneConnected ? `Phone · ${connectedPhoneName}` : 'Phone'}
-          aria-label="Phone"
-          className={`relative flex-1 rounded-2xl border flex items-center justify-center transition-all min-h-0 ${
-            centerFocus === 'phone' ? tileActive : tileBase
-          }`}
-        >
-          {isPhoneConnected && (
-            <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-          )}
-          <Phone
-            className={`w-6 h-6 ${
-              callState.callState !== 'IDLE'
-                ? 'text-emerald-500 animate-bounce'
-                : isPhoneConnected
-                ? 'text-emerald-500'
-                : ''
-            }`}
-          />
-        </button>
-      </aside>
+          className="absolute inset-0 bg-black/25 z-30 transition-opacity"
+        />
       )}
 
       {/* ==================== CENTER COLUMN (COVERS LEFT + CENTER WHEN SWAP HUB OPEN) ==================== */}
@@ -1037,13 +1073,16 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
               </button>
             )}
 
-          {/* 1. HOME SCREEN — Ishmin Logo + Speed (Tapping toggles Slide-In Right Pane when auto-hide active) */}
+          {/* 1. HOME SCREEN — Ishmin Logo + Speed (Tapping toggles minimized Slide-In Side Panes) */}
           {centerFocus === 'home' && (
             <div
               onClick={() => {
-                if (!rightPaneAlwaysVisible) {
-                  setRightPaneOpen((prev) => !prev);
-                }
+                const anyMinimizedOpen =
+                  (!leftPaneAlwaysVisible && leftPaneOpen) ||
+                  (!rightPaneAlwaysVisible && rightPaneOpen);
+                const nextOpen = !anyMinimizedOpen;
+                if (!leftPaneAlwaysVisible) setLeftPaneOpen(nextOpen);
+                if (!rightPaneAlwaysVisible) setRightPaneOpen(nextOpen);
               }}
               className="flex-1 flex flex-col items-center justify-center gap-2 cursor-pointer"
             >
@@ -1456,7 +1495,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
             </div>
           )}
 
-          {/* 8. EMBEDDED SETTINGS IN CENTER CONSOLE (with Maximize button & Right Pane visibility toggle) */}
+          {/* 8. EMBEDDED SETTINGS IN CENTER CONSOLE (with Maximize button & Left/Right Pane visibility toggles) */}
           {centerFocus === 'settings' && (
             <div className="flex-1 min-h-0 overflow-hidden">
               <SettingsScreen
@@ -1466,6 +1505,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                 cockpitClusterTheme={cockpitClusterTheme}
                 headlightsOn={headlightsOn}
                 autoHeadlightTheme={autoHeadlightTheme}
+                leftPaneAlwaysVisible={leftPaneAlwaysVisible}
                 rightPaneAlwaysVisible={rightPaneAlwaysVisible}
                 onBack={() => setCenterFocus('home')}
                 onMaximize={() => onNavigateTo('settings')}
@@ -1474,6 +1514,7 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                 onSetCockpitClusterTheme={onSetCockpitClusterTheme}
                 onToggleHeadlights={onToggleHeadlights}
                 onToggleAutoHeadlightTheme={onToggleAutoHeadlightTheme}
+                onToggleLeftPaneAlwaysVisible={onToggleLeftPaneAlwaysVisible}
                 onToggleRightPaneAlwaysVisible={onToggleRightPaneAlwaysVisible}
               />
             </div>
@@ -1491,6 +1532,30 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                 onAbortToHome={() => setCenterFocus('home')}
               />
             </div>
+          )}
+
+          {/* Left-Edge Pull Handle for Slide-In Left Pane (visible whenever Left Pane auto-hide mode is active) */}
+          {!leftPaneAlwaysVisible && centerFocus !== 'swap' && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setLeftPaneOpen((prev) => !prev);
+              }}
+              aria-label={leftPaneOpen ? 'Hide Left Pane' : 'Open Left Pane'}
+              title={leftPaneOpen ? 'Hide Left Pane' : 'Slide In Left Pane'}
+              className={`absolute left-0 top-1/2 -translate-y-1/2 z-30 h-16 w-5 rounded-r-xl border-y border-r flex items-center justify-center transition-all shadow-md ${
+                isLight
+                  ? 'bg-[#eae9e3] border-black text-slate-900 hover:bg-[#dfded7]'
+                  : 'bg-[#0e1526] border-white text-cyan-300 hover:bg-slate-800'
+              }`}
+            >
+              {leftPaneOpen ? (
+                <ChevronLeft className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronRight className="w-3.5 h-3.5" />
+              )}
+            </button>
           )}
 
           {/* Right-Edge Pull Handle for Slide-In Right Pane (visible whenever auto-hide mode is active) */}
@@ -1599,22 +1664,13 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
           {renderRightPaneTiles()}
         </aside>
       ) : (
-        <>
-          {/* Click-outside backdrop when Slide-In Right Pane is open */}
-          {rightPaneOpen && (
-            <div
-              onClick={() => setRightPaneOpen(false)}
-              className="absolute inset-0 bg-black/25 z-30 transition-opacity"
-            />
-          )}
-          <aside
-            className={`absolute top-2 bottom-2 right-2 w-[10%] min-w-[68px] max-w-[104px] z-40 transition-transform duration-200 ease-out ${
-              rightPaneOpen ? 'translate-x-0' : 'translate-x-[120%] pointer-events-none'
-            }`}
-          >
-            {renderRightPaneTiles()}
-          </aside>
-        </>
+        <aside
+          className={`absolute top-2 bottom-2 right-2 w-[10%] min-w-[68px] max-w-[104px] z-40 transition-transform duration-200 ease-out ${
+            rightPaneOpen ? 'translate-x-0' : 'translate-x-[120%] pointer-events-none'
+          }`}
+        >
+          {renderRightPaneTiles()}
+        </aside>
       )}
     </div>
   );

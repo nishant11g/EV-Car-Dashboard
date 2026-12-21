@@ -35,6 +35,7 @@ interface DualDisplayCockpitProps {
   regenLevel: RegenLevel;
   headlightsOn: boolean;
   autoHeadlightTheme: boolean;
+  leftPaneAlwaysVisible: boolean;
   rightPaneAlwaysVisible: boolean;
   telltales: TelltaleState;
   projection: ProjectionStatus;
@@ -54,6 +55,7 @@ interface DualDisplayCockpitProps {
   onSetCockpitClusterTheme: (theme: CockpitClusterTheme) => void;
   onToggleHeadlights: () => void;
   onToggleAutoHeadlightTheme: () => void;
+  onToggleLeftPaneAlwaysVisible: () => void;
   onToggleRightPaneAlwaysVisible: () => void;
   onToggleClusterMaps: () => void;
   onToggleClusterNavFull: () => void;
@@ -89,6 +91,7 @@ export const DualDisplayCockpit: React.FC<DualDisplayCockpitProps> = ({
   regenLevel,
   headlightsOn,
   autoHeadlightTheme,
+  leftPaneAlwaysVisible,
   rightPaneAlwaysVisible,
   telltales,
   projection,
@@ -108,6 +111,7 @@ export const DualDisplayCockpit: React.FC<DualDisplayCockpitProps> = ({
   onSetCockpitClusterTheme,
   onToggleHeadlights,
   onToggleAutoHeadlightTheme,
+  onToggleLeftPaneAlwaysVisible,
   onToggleRightPaneAlwaysVisible,
   onToggleClusterMaps,
   onToggleClusterNavFull,
@@ -215,7 +219,10 @@ export const DualDisplayCockpit: React.FC<DualDisplayCockpitProps> = ({
               </button>
             )}
             <span className="font-mono-telemetry text-sky-600">
-              {iviModeLabel || `10% | ${rightPaneAlwaysVisible ? '80%' : '90%'} | 10% · emteria.OS`}
+              {iviModeLabel ||
+                `${leftPaneAlwaysVisible ? '10%' : 'AUTO'} | ${
+                  100 - (leftPaneAlwaysVisible ? 10 : 0) - (rightPaneAlwaysVisible ? 10 : 0)
+                }% | ${rightPaneAlwaysVisible ? '10%' : 'AUTO'} · emteria.OS`}
             </span>
           </div>
         </div>
@@ -236,6 +243,7 @@ export const DualDisplayCockpit: React.FC<DualDisplayCockpitProps> = ({
               regenLevel={regenLevel}
               headlightsOn={headlightsOn}
               autoHeadlightTheme={autoHeadlightTheme}
+              leftPaneAlwaysVisible={leftPaneAlwaysVisible}
               rightPaneAlwaysVisible={rightPaneAlwaysVisible}
               projection={projection}
               cockpitClusterTheme={cockpitClusterTheme}
@@ -252,6 +260,7 @@ export const DualDisplayCockpit: React.FC<DualDisplayCockpitProps> = ({
               onSetCockpitClusterTheme={onSetCockpitClusterTheme}
               onToggleHeadlights={onToggleHeadlights}
               onToggleAutoHeadlightTheme={onToggleAutoHeadlightTheme}
+              onToggleLeftPaneAlwaysVisible={onToggleLeftPaneAlwaysVisible}
               onToggleRightPaneAlwaysVisible={onToggleRightPaneAlwaysVisible}
               onToggleClusterMaps={onToggleClusterMaps}
               onToggleClusterNavFull={onToggleClusterNavFull}

@@ -26,6 +26,7 @@ import {
   Sliders,
   Lightbulb,
   Maximize2,
+  PanelLeft,
   PanelRight,
   RotateCw,
   Power,
@@ -41,6 +42,7 @@ interface SettingsScreenProps {
   cockpitClusterTheme: CockpitClusterTheme;
   headlightsOn: boolean;
   autoHeadlightTheme: boolean;
+  leftPaneAlwaysVisible?: boolean;
   rightPaneAlwaysVisible?: boolean;
   embedded?: boolean;
   onBack: () => void;
@@ -50,6 +52,7 @@ interface SettingsScreenProps {
   onSetCockpitClusterTheme: (theme: CockpitClusterTheme) => void;
   onToggleHeadlights: () => void;
   onToggleAutoHeadlightTheme: () => void;
+  onToggleLeftPaneAlwaysVisible?: () => void;
   onToggleRightPaneAlwaysVisible?: () => void;
 }
 
@@ -59,6 +62,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   cockpitClusterTheme,
   headlightsOn,
   autoHeadlightTheme,
+  leftPaneAlwaysVisible = false,
   rightPaneAlwaysVisible = false,
   embedded = false,
   onBack,
@@ -68,6 +72,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onSetCockpitClusterTheme,
   onToggleHeadlights,
   onToggleAutoHeadlightTheme,
+  onToggleLeftPaneAlwaysVisible,
   onToggleRightPaneAlwaysVisible,
 }) => {
   const { theme, setTheme } = useTheme();
@@ -563,6 +568,59 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 </button>
               </div>
             </div>
+
+            {/* Left Pane Visibility Setting (Slide-In vs Always Visible) */}
+            {onToggleLeftPaneAlwaysVisible && (
+              <div
+                className={`mt-2.5 p-3 rounded-xl border flex items-center justify-between gap-2 ${
+                  isLight
+                    ? 'bg-[#eae9e3] border-black text-slate-900'
+                    : 'bg-[#070b14] border-white/70 text-slate-100'
+                }`}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <PanelLeft
+                    className={`w-4 h-4 shrink-0 ${
+                      leftPaneAlwaysVisible
+                        ? isLight
+                          ? 'text-sky-600'
+                          : 'text-cyan-400'
+                        : isLight
+                        ? 'text-slate-600'
+                        : 'text-slate-400'
+                    }`}
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs font-gauge font-bold tracking-wide">
+                      IVI LEFT PANE DISPLAY
+                    </div>
+                    <div
+                      className={`text-[10px] ${
+                        isLight ? 'text-slate-600' : 'text-slate-400'
+                      }`}
+                    >
+                      {leftPaneAlwaysVisible
+                        ? 'Pinned always visible (10% left rail)'
+                        : 'Auto-hide slide-in on left edge handle or Home tap'}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  onClick={onToggleLeftPaneAlwaysVisible}
+                  className={`px-3 py-1.5 rounded-lg border text-[10px] font-gauge font-bold shrink-0 transition-colors ${
+                    leftPaneAlwaysVisible
+                      ? isLight
+                        ? 'bg-[#a6e62e] border-black text-slate-950'
+                        : 'bg-[#b8f23c] border-white text-slate-950'
+                      : isLight
+                      ? 'bg-[#f5f4ef] border-black text-slate-800 hover:bg-[#e1e0d9]'
+                      : 'bg-slate-900 border-white/60 text-slate-300 hover:bg-slate-800'
+                  }`}
+                >
+                  {leftPaneAlwaysVisible ? 'ALWAYS VISIBLE' : 'SLIDE-IN'}
+                </button>
+              </div>
+            )}
 
             {/* Right Pane Visibility Setting (Slide-In vs Always Visible) */}
             {onToggleRightPaneAlwaysVisible && (
