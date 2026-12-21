@@ -175,7 +175,7 @@ export const InstrumentCluster: React.FC<InstrumentClusterProps> = ({
     packTempC: Math.round(bms.batteryTempC),
     packVoltage: Math.round(bms.packVoltage),
     packAmps,
-    kwhLeft: ((bms.soc / 100) * 14).toFixed(1),
+    kwhLeft: ((bms.soc / 100) * (bms.batteryBInstalled ? 14 : 7)).toFixed(1),
     tempFrac: Math.max(0.15, Math.min(0.95, (motorTelemetry.motorTempC - 15) / 85)),
     ambientTempC: Math.round(vehicleTrip.ambientTempC),
     clockText,

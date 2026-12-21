@@ -446,7 +446,7 @@ export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
               <p className="text-[11px] opacity-75 my-1">
                 {usbPhoneName
                   ? `Detected on USB: ${usbPhoneName}. Tap below to link.`
-                  : 'Or plug phone into Raspberry Pi USB port and tap Connect USB.'}
+                  : 'Or plug phone into the vehicle USB port and tap Connect USB.'}
               </p>
               <button
                 type="button"
@@ -577,7 +577,7 @@ export const ProjectionScreen: React.FC<ProjectionScreenProps> = ({
                 <Navigation className="w-9 h-9 text-emerald-500" />
                 <div className="font-gauge text-sm font-bold">GOOGLE MAPS OFFLINE</div>
                 <div className="text-xs opacity-75 max-w-md">
-                  Connect Raspberry Pi Wi-Fi or your smartphone hotspot to load live Navigation.
+                  Connect vehicle Wi-Fi or your smartphone hotspot to load live Navigation.
                 </div>
               </div>
             )}

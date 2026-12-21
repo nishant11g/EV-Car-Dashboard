@@ -207,7 +207,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
             <Navigation className="w-10 h-10 text-sky-500" />
             <h2 className="font-gauge text-base font-bold">GOOGLE MAPS OFFLINE</h2>
             <p className="text-xs text-slate-400 max-w-md">
-              Connect Raspberry Pi Wi-Fi or your smartphone hotspot to load live Google Maps navigation on Display 0.
+              Connect vehicle Wi-Fi or your smartphone hotspot to load live Google Maps navigation.
             </p>
           </div>
         )}

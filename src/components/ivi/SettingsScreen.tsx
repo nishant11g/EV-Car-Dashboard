@@ -193,7 +193,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       {/* Main Settings Grid */}
       <div className="grid grid-cols-12 gap-3 my-2.5 flex-1 items-stretch">
-        {/* Raspberry Pi 4B Hardware: 180° Screen Rotation, Instant Power-On Launch & Device Shutdown */}
+        {/* Display Rotation (180°), Instant Power-On Launch & Device Shutdown */}
         <div
           className={`col-span-12 p-4 rounded-2xl border shadow-sm transition-all ${
             isLight
@@ -209,7 +209,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   isLight ? 'text-slate-700' : 'text-slate-300'
                 }`}
               >
-                RASPBERRY PI 4B · SCREEN ROTATION &amp; DEVICE POWER
+                DISPLAY ROTATION &amp; DEVICE POWER
               </span>
             </div>
             <span
@@ -338,14 +338,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                         isLight ? 'text-slate-600' : 'text-slate-400'
                       }`}
                     >
-                      Clean microSD sync shutdown · Launches cockpit instantly when 5V power returns
+                      Clean safe shutdown · Launches cockpit instantly when power returns
                     </div>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => devicePowerService.reapplyInstantPowerOnConfig()}
-                  title="Sync Raspberry Pi 4B instant boot configuration"
+                  title="Sync instant boot configuration"
                   className={`px-2 py-1.5 rounded-lg border text-[10px] font-gauge font-bold flex items-center gap-1 shrink-0 transition-colors ${
                     isLight
                       ? 'bg-[#f5f4ef] border-black text-slate-800 hover:bg-[#dfded7]'
@@ -364,7 +364,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   className="w-full min-h-[42px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 border border-black dark:border-white text-white text-xs font-gauge font-bold flex items-center justify-center gap-2 shadow-sm transition-all"
                 >
                   <Power className="w-4 h-4 shrink-0" />
-                  <span>SHUT DOWN RASPBERRY PI 4B</span>
+                  <span>SHUT DOWN DEVICE</span>
                 </button>
               ) : (
                 <div
@@ -416,7 +416,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             >
               <span>{rpiDevice.statusMessage}</span>
               <span className="opacity-70 shrink-0">
-                {rpiDevice.deviceModel} · Android {rpiDevice.androidVersion}
+                Ishmin Cockpit · System Ready
               </span>
             </div>
           )}

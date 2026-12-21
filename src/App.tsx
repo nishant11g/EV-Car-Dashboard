@@ -63,6 +63,7 @@ declare global {
       hangUpPhoneCall?: () => boolean;
       sendMediaTransport?: (command: 'PLAY_PAUSE' | 'PLAY' | 'PAUSE' | 'NEXT' | 'PREV') => boolean;
       syncClusterDisplay?: (clusterTheme: string, navLayout: string, colorMode: string) => void;
+      syncClusterBattery?: (batteryJson: string) => void;
       getWifiStateJson?: () => string;
       setWifiEnabled?: (enabled: boolean) => void;
       scanWifiNetworks?: () => void;
@@ -247,6 +248,7 @@ export default function App() {
                 telemetryService.clusterNavLayout,
                 localStorage.getItem('ishmin_cockpit_theme') || 'light'
               );
+              telemetryService.pushBatterySyncToCluster();
               setHasSecondaryDisplay(Boolean(window.IshminNativeBridge?.hasSecondaryDisplay?.()));
               if (window.IshminNativeBridge?.isClusterReady?.()) {
                 setIsClusterLoaded(true);
@@ -267,6 +269,9 @@ export default function App() {
       setHasSecondaryDisplay(Boolean(detail.hasSecondaryDisplay));
       if (detail.clusterReady) {
         setIsClusterLoaded(true);
+        if (!isStandaloneCluster) {
+          telemetryService.pushBatterySyncToCluster();
+        }
       }
     };
 
@@ -591,7 +596,7 @@ export default function App() {
         />
       )}
 
-      {/* Raspberry Pi 4B Clean Shutdown & Powered-Off Overlay */}
+      {/* Device Clean Shutdown & Powered-Off Overlay */}
       {rpiDevice.powerState !== 'RUNNING' && (
         <div className="fixed inset-0 z-[10000] bg-black text-white flex flex-col items-center justify-center p-6 text-center select-none">
           {rpiDevice.powerState === 'SHUTTING_DOWN' ? (
@@ -600,11 +605,11 @@ export default function App() {
                 <Power className="w-8 h-8 text-rose-400" />
               </div>
               <div className="font-gauge text-lg font-bold tracking-wider text-white">
-                SHUTTING DOWN RASPBERRY PI 4B
+                SHUTTING DOWN DEVICE
               </div>
               <p className="text-xs font-mono-telemetry text-slate-400 leading-relaxed">
-                Syncing microSD storage and locking HOME Kiosk auto-launch. System will power on and
-                launch Ishmin EV Cockpit instantly as soon as 5V power returns.
+                Syncing storage and saving system state. Ishmin EV Cockpit will launch automatically
+                as soon as power returns.
               </p>
             </div>
           ) : (
@@ -617,8 +622,8 @@ export default function App() {
                   DEVICE POWERED OFF
                 </div>
                 <p className="text-xs font-mono-telemetry text-slate-500 leading-relaxed">
-                  Raspberry Pi 4B is safely halted. Restore 5V ignition power to boot and launch
-                  Ishmin EV Cockpit instantly.
+                  System is safely powered off. Restore ignition power to boot and launch Ishmin EV
+                  Cockpit instantly.
                 </p>
               </div>
               {!isNativeAndroid && (
@@ -628,7 +633,7 @@ export default function App() {
                   className="mt-2 min-h-[46px] px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 border border-emerald-300/60 text-white font-gauge text-xs font-bold tracking-wider flex items-center gap-2 shadow-lg transition-all"
                 >
                   <Zap className="w-4 h-4" />
-                  <span>RESTORE 5V POWER · INSTANT BOOT</span>
+                  <span>POWER ON · INSTANT BOOT</span>
                 </button>
               )}
             </div>

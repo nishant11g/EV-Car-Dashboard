@@ -119,6 +119,22 @@ public class ClusterPresentation extends Presentation {
         });
     }
 
+    public void applyBatterySync(String payloadJson) {
+        handler.post(() -> {
+            if (clusterWebView == null || payloadJson == null) {
+                return;
+            }
+            try {
+                String js = "(function(){var d=" + payloadJson + ";"
+                    + "try{localStorage.setItem('ishmin_bms_sync_snapshot',JSON.stringify(d));}catch(e){}"
+                    + "window.dispatchEvent(new CustomEvent('ishmin-battery-sync',{detail:d}));})();";
+                clusterWebView.evaluateJavascript(js, null);
+            } catch (Exception ignored) {
+                // ignore if WebView is mid-teardown
+            }
+        });
+    }
+
     private void signalReadyOnce() {
         if (readyNotified) {
             return;

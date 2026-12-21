@@ -29,18 +29,24 @@ class DevicePowerService {
   private state: RpiDeviceState;
   private shutdownTimer: number | null = null;
 
+  private sanitizeDeviceModel(raw?: string): string {
+    if (!raw) return 'Ishmin Cockpit';
+    if (/raspberry|rpi/i.test(raw)) return 'Ishmin Cockpit';
+    return raw;
+  }
+
   constructor() {
     const isNative = Capacitor.isNativePlatform();
     let initialRotation: RpiScreenRotationDeg = 0;
-    let deviceModel = 'Raspberry Pi 4B';
-    let androidVersion = '16 (emteria.OS)';
+    let deviceModel = 'Ishmin Cockpit';
+    let androidVersion = '16';
 
     try {
       const nativeJson = window.IshminNativeBridge?.getRpiDeviceConfigJson?.();
       if (nativeJson) {
         const parsed = JSON.parse(nativeJson);
         initialRotation = parsed.rotationDeg === 180 ? 180 : 0;
-        if (parsed.deviceModel) deviceModel = String(parsed.deviceModel);
+        if (parsed.deviceModel) deviceModel = this.sanitizeDeviceModel(String(parsed.deviceModel));
         if (parsed.androidVersion) androidVersion = String(parsed.androidVersion);
       } else {
         const saved = localStorage.getItem(STORAGE_KEY_ROTATION);
@@ -78,7 +84,9 @@ class DevicePowerService {
           primaryLock: deg === 180 ? 2 : 0,
           secondaryLock: deg === 180 ? 3 : 1,
           autoLaunchOnPowerOn: detail.autoLaunchOnPowerOn ?? true,
-          deviceModel: detail.deviceModel || this.state.deviceModel,
+          deviceModel: detail.deviceModel
+            ? this.sanitizeDeviceModel(detail.deviceModel)
+            : this.state.deviceModel,
           androidVersion: detail.androidVersion || this.state.androidVersion,
         };
         try {
@@ -147,7 +155,7 @@ class DevicePowerService {
       ...this.state,
       autoLaunchOnPowerOn: true,
       statusMessage:
-        'Instant Power-On verified: HOME Kiosk + Direct Boot + /boot/config.txt (boot_delay=0) synced.',
+        'Instant Power-On verified: auto-launch on power restore is active.',
     };
     this.notify();
   }
@@ -158,11 +166,11 @@ class DevicePowerService {
     this.state = {
       ...this.state,
       powerState: 'SHUTTING_DOWN',
-      statusMessage: 'Syncing microSD storage & shutting down Raspberry Pi 4B...',
+      statusMessage: 'Syncing storage & shutting down device...',
     };
     this.notify();
 
-    // Trigger real emteria.OS / Raspberry Pi 4B shutdown on native Android
+    // Trigger real native Android system shutdown
     try {
       window.IshminNativeBridge?.shutdownRaspberryPiDevice?.();
     } catch {

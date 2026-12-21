@@ -63,10 +63,30 @@ export interface RawCanFrame {
   rateHz: number;
 }
 
+const BMS_SYNC_STORAGE_KEY = 'ishmin_bms_sync_snapshot';
+
+interface BatterySyncSnapshot {
+  soc: number;
+  packASoc: number;
+  packBSoc: number;
+  batteryBInstalled: boolean;
+  batteryAId: string;
+  batteryBId: string | null;
+  packATempC: number;
+  packBTempC: number;
+  batteryTempC: number;
+  estimatedRangeKm: number;
+  ts: number;
+}
+
 class TelemetryService {
   private listeners: Set<() => void> = new Set();
   private timer: number | null = null;
   private flashIndicatorTimer: number | null = null;
+  private readonly isStandaloneClusterMode: boolean =
+    typeof window !== 'undefined' && window.location.search.includes('mode=cluster_standalone');
+  private syncChannel: BroadcastChannel | null = null;
+  private lastSyncedBatterySig: string = '';
 
   // Primary state
   public gear: Gear = 'D';
@@ -430,11 +450,29 @@ class TelemetryService {
       if (savedRightPaneAlways === 'true') {
         this.rightPaneAlwaysVisible = true;
       }
+      const savedBmsSnapshot = localStorage.getItem(BMS_SYNC_STORAGE_KEY);
+      if (savedBmsSnapshot) {
+        this.applyExternalBatterySnapshot(JSON.parse(savedBmsSnapshot), false);
+      }
     } catch {
       // ignore
     }
 
     if (typeof window !== 'undefined') {
+      try {
+        if (typeof BroadcastChannel !== 'undefined') {
+          this.syncChannel = new BroadcastChannel('ishmin_cockpit_sync');
+          this.syncChannel.onmessage = (event: MessageEvent) => {
+            const msg = event.data;
+            if (msg && msg.type === 'BATTERY_SYNC' && msg.payload) {
+              this.applyExternalBatterySnapshot(msg.payload, true);
+            }
+          };
+        }
+      } catch {
+        this.syncChannel = null;
+      }
+
       window.addEventListener('storage', (e) => {
         if (e.key === 'ishmin_cockpit_cluster_theme' && e.newValue) {
           if (
@@ -478,7 +516,19 @@ class TelemetryService {
         } else if (e.key === 'ishmin_right_pane_always_visible') {
           this.rightPaneAlwaysVisible = e.newValue === 'true';
           this.notify();
+        } else if (e.key === BMS_SYNC_STORAGE_KEY && e.newValue) {
+          try {
+            this.applyExternalBatterySnapshot(JSON.parse(e.newValue), true);
+          } catch {
+            // ignore malformed snapshot
+          }
         }
+      });
+
+      window.addEventListener('ishmin-battery-sync', (ev: Event) => {
+        const detail = (ev as CustomEvent<Partial<BatterySyncSnapshot>>).detail;
+        if (!detail) return;
+        this.applyExternalBatterySnapshot(detail, true);
       });
 
       window.addEventListener('ishmin-cluster-sync', (ev: Event) => {
@@ -520,6 +570,9 @@ class TelemetryService {
     }
 
     this.initHistory();
+    if (!this.isStandaloneClusterMode) {
+      this.pushBatterySyncToCluster(true);
+    }
     this.startSimulationLoop();
     this.startDailyScheduleMonitor();
   }
@@ -636,7 +689,8 @@ class TelemetryService {
     }
 
     // Battery SoC subtle drain during driving (Single vs Dual Battery Mode)
-    if (this.motorTelemetry.speedKmh > 0 && this.frameCount % 20 === 0) {
+    // Authoritative on Display 0 (IVI); standalone Cluster receives live synced battery updates.
+    if (!this.isStandaloneClusterMode && this.motorTelemetry.speedKmh > 0 && this.frameCount % 20 === 0) {
       if (this.bms.batteryBInstalled) {
         this.bms.packASoc = Math.max(0, Math.round((this.bms.packASoc - 0.02) * 100) / 100);
         this.bms.packBSoc = Math.max(0, Math.round((this.bms.packBSoc - 0.02) * 100) / 100);
@@ -650,6 +704,7 @@ class TelemetryService {
       }
       this.vehicleTrip.odometerKm = Math.round((this.vehicleTrip.odometerKm + 0.01) * 10) / 10;
       this.vehicleTrip.tripKm = Math.round((this.vehicleTrip.tripKm + 0.01) * 10) / 10;
+      this.pushBatterySyncToCluster(false);
     }
 
     // Check low SoC telltale
@@ -1100,6 +1155,155 @@ class TelemetryService {
     this.notify();
   }
 
+  private buildBatterySyncSnapshot(): BatterySyncSnapshot {
+    return {
+      soc: this.bms.soc,
+      packASoc: this.bms.packASoc,
+      packBSoc: this.bms.packBSoc,
+      batteryBInstalled: this.bms.batteryBInstalled,
+      batteryAId: this.bms.batteryAId,
+      batteryBId: this.bms.batteryBId,
+      packATempC: this.bms.packATempC,
+      packBTempC: this.bms.packBTempC,
+      batteryTempC: this.bms.batteryTempC,
+      estimatedRangeKm: this.vehicleTrip.estimatedRangeKm,
+      ts: Date.now(),
+    };
+  }
+
+  private getBatterySignature(snap: Pick<BatterySyncSnapshot, 'soc' | 'packASoc' | 'packBSoc' | 'batteryBInstalled' | 'estimatedRangeKm'>): string {
+    return [
+      Math.round(snap.soc * 10),
+      Math.round(snap.packASoc * 10),
+      Math.round(snap.packBSoc * 10),
+      snap.batteryBInstalled ? 1 : 0,
+      Math.round(snap.estimatedRangeKm),
+    ].join('|');
+  }
+
+  private applyExternalBatterySnapshot(
+    raw: Partial<BatterySyncSnapshot> | null | undefined,
+    shouldNotify: boolean
+  ) {
+    if (!raw || typeof raw !== 'object') return;
+    const nextInstalled =
+      typeof raw.batteryBInstalled === 'boolean'
+        ? raw.batteryBInstalled
+        : this.bms.batteryBInstalled;
+    const nextPackA =
+      typeof raw.packASoc === 'number' && Number.isFinite(raw.packASoc)
+        ? Math.max(0, Math.min(100, raw.packASoc))
+        : this.bms.packASoc;
+    const nextPackB = nextInstalled
+      ? typeof raw.packBSoc === 'number' && Number.isFinite(raw.packBSoc)
+        ? Math.max(0, Math.min(100, raw.packBSoc))
+        : this.bms.packBSoc
+      : 0;
+    const nextSoc =
+      typeof raw.soc === 'number' && Number.isFinite(raw.soc)
+        ? Math.max(0, Math.min(100, raw.soc))
+        : nextInstalled
+        ? Math.round(((nextPackA + nextPackB) / 2) * 100) / 100
+        : nextPackA;
+    const nextRange =
+      typeof raw.estimatedRangeKm === 'number' && Number.isFinite(raw.estimatedRangeKm)
+        ? Math.max(0, Math.round(raw.estimatedRangeKm))
+        : Math.round((nextSoc / 100) * (nextInstalled ? 235 : 120));
+
+    this.bms = {
+      ...this.bms,
+      soc: nextSoc,
+      packASoc: nextPackA,
+      packBSoc: nextPackB,
+      batteryBInstalled: nextInstalled,
+      batteryAId: typeof raw.batteryAId === 'string' ? raw.batteryAId : this.bms.batteryAId,
+      batteryBId:
+        nextInstalled
+          ? typeof raw.batteryBId === 'string'
+            ? raw.batteryBId
+            : this.bms.batteryBId
+          : null,
+      packATempC:
+        typeof raw.packATempC === 'number' && Number.isFinite(raw.packATempC)
+          ? raw.packATempC
+          : this.bms.packATempC,
+      packBTempC:
+        typeof raw.packBTempC === 'number' && Number.isFinite(raw.packBTempC)
+          ? raw.packBTempC
+          : this.bms.packBTempC,
+      batteryTempC:
+        typeof raw.batteryTempC === 'number' && Number.isFinite(raw.batteryTempC)
+          ? raw.batteryTempC
+          : this.bms.batteryTempC,
+    };
+
+    this.vehicleTrip = {
+      ...this.vehicleTrip,
+      estimatedRangeKm: nextRange,
+    };
+
+    this.telltales = {
+      ...this.telltales,
+      lowSoc: this.bms.soc < 15,
+      turtleMode: this.bms.soc < 10 || this.motorTelemetry.motorTempC > 110,
+    };
+
+    if (!nextInstalled) {
+      this.batteryBSubscription = {
+        installed: false,
+        batteryId: null,
+        installedDateIso: null,
+        returnDueDateIso: null,
+        bookedDays: 0,
+        daysUsed: 0,
+      };
+    } else if (this.bms.batteryBId && !this.batteryBSubscription.installed) {
+      this.batteryBSubscription = {
+        ...this.batteryBSubscription,
+        installed: true,
+        batteryId: this.bms.batteryBId,
+      };
+    }
+
+    this.lastSyncedBatterySig = this.getBatterySignature({
+      soc: this.bms.soc,
+      packASoc: this.bms.packASoc,
+      packBSoc: this.bms.packBSoc,
+      batteryBInstalled: this.bms.batteryBInstalled,
+      estimatedRangeKm: this.vehicleTrip.estimatedRangeKm,
+    });
+
+    if (shouldNotify) {
+      this.notify();
+    }
+  }
+
+  public pushBatterySyncToCluster(force: boolean = true) {
+    if (this.isStandaloneClusterMode) return;
+    const snapshot = this.buildBatterySyncSnapshot();
+    const sig = this.getBatterySignature(snapshot);
+    if (!force && sig === this.lastSyncedBatterySig) {
+      return;
+    }
+    this.lastSyncedBatterySig = sig;
+    const json = JSON.stringify(snapshot);
+    try {
+      localStorage.setItem(BMS_SYNC_STORAGE_KEY, json);
+    } catch {
+      // ignore storage quota errors
+    }
+    try {
+      this.syncChannel?.postMessage({ type: 'BATTERY_SYNC', payload: snapshot });
+    } catch {
+      // ignore
+    }
+    try {
+      (window as any).IshminNativeBridge?.syncClusterBattery?.(json);
+    } catch {
+      // ignore in browser preview
+    }
+  }
+
   private pushNativeClusterSync() {
     try {
       const colorMode = localStorage.getItem('ishmin_cockpit_theme') || 'light';
@@ -1545,17 +1749,19 @@ class TelemetryService {
     deductAmountInr: number;
     receipt: SwapReceipt;
   }) {
+    const nextBms: BmsData = { ...this.bms };
+
     if (params.newBatteryAId !== undefined && params.newSocA !== undefined) {
-      this.bms.batteryAId = params.newBatteryAId;
-      this.bms.packASoc = params.newSocA;
-      this.bms.packATempC = 26;
+      nextBms.batteryAId = params.newBatteryAId;
+      nextBms.packASoc = params.newSocA;
+      nextBms.packATempC = 26;
     }
 
     if (params.installBatteryB) {
-      this.bms.batteryBInstalled = true;
-      this.bms.batteryBId = params.installBatteryB.batteryId;
-      this.bms.packBSoc = params.installBatteryB.soc;
-      this.bms.packBTempC = 26;
+      nextBms.batteryBInstalled = true;
+      nextBms.batteryBId = params.installBatteryB.batteryId;
+      nextBms.packBSoc = params.installBatteryB.soc;
+      nextBms.packBTempC = 26;
       this.batteryBSubscription = {
         installed: true,
         batteryId: params.installBatteryB.batteryId,
@@ -1570,10 +1776,10 @@ class TelemetryService {
       };
     }
 
-    if (params.swapBatteryB && this.bms.batteryBInstalled) {
-      this.bms.batteryBId = params.swapBatteryB.batteryId;
-      this.bms.packBSoc = params.swapBatteryB.soc;
-      this.bms.packBTempC = 26;
+    if (params.swapBatteryB && nextBms.batteryBInstalled) {
+      nextBms.batteryBId = params.swapBatteryB.batteryId;
+      nextBms.packBSoc = params.swapBatteryB.soc;
+      nextBms.packBTempC = 26;
       this.batteryBSubscription = {
         ...this.batteryBSubscription,
         batteryId: params.swapBatteryB.batteryId,
@@ -1581,10 +1787,10 @@ class TelemetryService {
     }
 
     if (params.uninstallBatteryB) {
-      this.bms.batteryBInstalled = false;
-      this.bms.batteryBId = null;
-      this.bms.packBSoc = 0;
-      this.bms.packBTempC = this.vehicleTrip.ambientTempC;
+      nextBms.batteryBInstalled = false;
+      nextBms.batteryBId = null;
+      nextBms.packBSoc = 0;
+      nextBms.packBTempC = this.vehicleTrip.ambientTempC;
       this.batteryBSubscription = {
         installed: false,
         batteryId: null,
@@ -1595,17 +1801,33 @@ class TelemetryService {
       };
     }
 
-    if (this.bms.batteryBInstalled) {
-      this.bms.soc = Math.round(((this.bms.packASoc + this.bms.packBSoc) / 2) * 100) / 100;
-      this.vehicleTrip.estimatedRangeKm = Math.round((this.bms.soc / 100) * 235);
+    let nextEstimatedRangeKm: number;
+    if (nextBms.batteryBInstalled) {
+      nextBms.soc = Math.round(((nextBms.packASoc + nextBms.packBSoc) / 2) * 100) / 100;
+      nextBms.batteryTempC = Math.round((nextBms.packATempC + nextBms.packBTempC) / 2);
+      nextEstimatedRangeKm = Math.round((nextBms.soc / 100) * 235);
     } else {
-      this.bms.soc = this.bms.packASoc;
-      this.vehicleTrip.estimatedRangeKm = Math.round((this.bms.soc / 100) * 120);
+      nextBms.soc = nextBms.packASoc;
+      nextBms.batteryTempC = nextBms.packATempC;
+      nextEstimatedRangeKm = Math.round((nextBms.soc / 100) * 120);
     }
+
+    this.bms = nextBms;
+    this.vehicleTrip = {
+      ...this.vehicleTrip,
+      estimatedRangeKm: nextEstimatedRangeKm,
+    };
+    this.telltales = {
+      ...this.telltales,
+      lowSoc: this.bms.soc < 15,
+      turtleMode: this.bms.soc < 10 || this.motorTelemetry.motorTempC > 110,
+    };
 
     this.walletBalanceInr = Math.max(0, Math.round(this.walletBalanceInr - params.deductAmountInr));
     this.swapReceipts.unshift(params.receipt);
     if (this.swapReceipts.length > 15) this.swapReceipts.pop();
+
+    this.pushBatterySyncToCluster(true);
     this.notify();
   }
 }

@@ -1131,10 +1131,31 @@ export const IviDashboard: React.FC<IviDashboardProps> = ({
                 <span className="text-sm font-gauge font-bold text-slate-400">KM/H</span>
               </div>
 
-              <div className="flex items-center gap-4 mt-2 font-mono-telemetry text-xs">
+              <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 mt-2 font-mono-telemetry text-xs">
                 <div className="px-3 py-1 rounded-lg bg-sky-600 text-white font-gauge font-bold text-sm">
                   {gear}
                 </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setCenterFocus('battery');
+                  }}
+                  title="View Battery Details"
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border transition-colors ${
+                    bms.soc < 20
+                      ? 'border-rose-500/80 text-rose-500 bg-rose-500/10'
+                      : isLight
+                      ? 'border-emerald-600/70 text-emerald-700 bg-emerald-500/10 hover:bg-emerald-500/20'
+                      : 'border-emerald-400/70 text-emerald-300 bg-emerald-500/15 hover:bg-emerald-500/25'
+                  }`}
+                >
+                  <Battery className="w-3.5 h-3.5 shrink-0" />
+                  <strong className="tabular-nums font-gauge">{Math.round(bms.soc)}%</strong>
+                  <span className="text-[10px] opacity-80">
+                    {bms.batteryBInstalled ? 'A+B' : 'A'} · {Math.round(vehicleTrip.estimatedRangeKm)} km
+                  </span>
+                </button>
                 <button
                   type="button"
                   onClick={(e) => {

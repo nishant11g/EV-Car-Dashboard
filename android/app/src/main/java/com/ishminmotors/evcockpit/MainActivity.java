@@ -78,6 +78,7 @@ public class MainActivity extends BridgeActivity {
     private volatile boolean hasSecondaryDisplay = false;
     private volatile boolean isSecondaryClusterReady = false;
     private volatile String lastClusterSyncPayload = null;
+    private volatile String lastClusterBatteryPayload = null;
 
     private boolean isLaptopUsbConnected = false;
     private String lastLaptopDeviceName = "";
@@ -340,6 +341,26 @@ public class MainActivity extends BridgeActivity {
                 });
             } catch (Exception ignored) {
                 // ignore
+            }
+        }
+
+        @JavascriptInterface
+        public void syncClusterBattery(String batteryJson) {
+            if (batteryJson == null || batteryJson.trim().isEmpty()) {
+                return;
+            }
+            try {
+                // Validate JSON structure before injecting into Cluster WebView
+                JSONObject validated = new JSONObject(batteryJson);
+                String safeJson = validated.toString();
+                lastClusterBatteryPayload = safeJson;
+                mainHandler.post(() -> {
+                    if (clusterPresentation != null && clusterPresentation.isShowing()) {
+                        clusterPresentation.applyBatterySync(safeJson);
+                    }
+                });
+            } catch (Exception ignored) {
+                // ignore malformed payload
             }
         }
 
@@ -681,7 +702,7 @@ public class MainActivity extends BridgeActivity {
             obj.put("primaryLock", EmteriaBootProvisioner.getPrimaryUserRotationLock(rotDeg));
             obj.put("secondaryLock", EmteriaBootProvisioner.getSecondaryUserRotationLock(rotDeg));
             obj.put("autoLaunchOnPowerOn", true);
-            obj.put("deviceModel", Build.MODEL != null ? Build.MODEL : "Raspberry Pi 4B");
+            obj.put("deviceModel", "Ishmin Cockpit");
             obj.put("androidVersion", Build.VERSION.RELEASE != null ? Build.VERSION.RELEASE : "16");
             return obj.toString();
         } catch (Exception e) {
@@ -1269,6 +1290,9 @@ public class MainActivity extends BridgeActivity {
                     isSecondaryClusterReady = true;
                     if (lastClusterSyncPayload != null && clusterPresentation != null) {
                         clusterPresentation.applyClusterSync(lastClusterSyncPayload);
+                    }
+                    if (lastClusterBatteryPayload != null && clusterPresentation != null) {
+                        clusterPresentation.applyBatterySync(lastClusterBatteryPayload);
                     }
                     dispatchDisplayStatusEvent();
                 }

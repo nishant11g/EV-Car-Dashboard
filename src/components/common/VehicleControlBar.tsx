@@ -247,7 +247,7 @@ export const VehicleControlBar: React.FC<VehicleControlBarProps> = ({
                 ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300'
                 : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-700'
             }`}
-            title="Simulate Plugging Android Phone into RPi 4B USB Port (Starts Android Auto)"
+            title="Simulate Plugging Android Phone into Vehicle USB Port (Starts Android Auto)"
           >
             <Usb className="w-3 h-3" />
             <span>{isPhoneUsbConnected ? 'USB AA: ON' : 'USB PHONE'}</span>
